@@ -58,7 +58,7 @@ def per_day(sim: Simulation) -> list[dict]:
     full_days = sim.t // STEPS_PER_DAY
     for d in range(full_days):
         m = metrics.dark_minutes_day(sim.sc, sim.sv_c, d, sim.t)
-        out.append(dict(day=d + 1, dark_min=m, dark_min_ref=metrics.to_ref(m)))
+        out.append(dict(day=d + 1, dark_min=m))
     return out
 
 

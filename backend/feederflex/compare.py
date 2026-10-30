@@ -26,7 +26,6 @@ def run_summary(p: Params) -> dict:
     return dict(
         policy=p.policy,
         dark_min=m["dark_min_avg_per_evening"],
-        dark_min_ref=m["dark_min_avg_per_evening_ref"],
         worst_evening_min=m["worst_evening_min"],
         crit_served_pct=m["crit_served_pct"],
         fairness_gap_pp=m["fairness_gap_pp"],
@@ -65,7 +64,7 @@ def cap_sweep(base: Params, caps=None, policies=("none", "profit", "fair")) -> d
         for pol in policies:
             q = Params(**{**base.__dict__, "policy": pol, "evening_cap_kw": float(cap)})
             s = run_summary(q)
-            row[pol] = dict(dark_min=s["dark_min"], dark_min_ref=s["dark_min_ref"], ens_kwh=s["ens_kwh"])
+            row[pol] = dict(dark_min=s["dark_min"], ens_kwh=s["ens_kwh"])
         rows.append(row)
     return dict(params={k: v for k, v in base.__dict__.items() if k not in ("policy", "evening_cap_kw")},
                 solar_label=_label(base), caps=caps, policies=list(policies), rows=rows)

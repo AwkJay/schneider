@@ -5,7 +5,7 @@ import type { Any } from './api'
 
 const POLS = ['none', 'greedy', 'profit', 'fair']
 
-export default function Compare({ conv, params }: { conv: string; params: Any }) {
+export default function Compare({ params }: { params: Any }) {
   const [cmp, setCmp] = useState<Any>(null)
   const [sw, setSw] = useState<Any>(null)
   const [msg, setMsg] = useState('Running all four policies over 7 days, about 20 seconds.')
@@ -21,7 +21,7 @@ export default function Compare({ conv, params }: { conv: string; params: Any })
     const sq = new URLSearchParams({ battery_kwh: String(params.battery_kwh), solar_kwp: String(params.solar_kwp), solar_source: params.solar_source }).toString()
     api.capsweep(sq).then(setSw).catch(() => setSw(null))
   }, [params.battery_kwh, params.solar_kwp, params.solar_source])
-  const key = conv === 'ref' ? 'dark_min_ref' : 'dark_min'
+  const key = 'dark_min'
   const bars = cmp ? TIERS.map((t) => {
     const o: Any = { tier: t.split(' ')[0] }
     POLS.forEach((p) => { o[p] = cmp.policies[p][key][t] })
@@ -38,7 +38,6 @@ export default function Compare({ conv, params }: { conv: string; params: Any })
         <h2>Minutes dark per evening, by tier and policy</h2>
         <div className="note">
           Evening limit {params.evening_cap_kw} kW, battery {params.battery_kwh} kWh, 7 days, solar {cmp?.solar_label ?? '...'}.
-          {conv === 'ref' ? ' Phase 1 reference basis (4 times smaller).' : ' Corrected basis.'}
         </div>
         {msg && <div className="note">{msg}</div>}
         <div style={{ height: 320 }}>

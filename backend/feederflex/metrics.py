@@ -7,13 +7,8 @@ import numpy as np
 from .scenario import DT, TIER_NAMES, Scenario
 
 
-# Units note. sim_reference/human.py divides the summed evening kW by
-# (steps * 0.25) instead of steps, so its "mean basic draw per household" is 4x
-# too large (T1 370 W instead of 92 W) and every "minutes of dark" figure it prints
-# is 4x too small. The functions below return the corrected value. to_ref() gives
-# the number on the Phase 1 / reference convention (corrected * DT).
-def to_ref(d: dict) -> dict:
-    return {k: v * DT for k, v in d.items()}
+# Dark minutes = unmet basic-load energy divided by the tier's mean basic evening
+# draw per household (summed kW divided by the number of steps).
 
 
 def _kw_hh(sc: Scenario, tier: str) -> float:
