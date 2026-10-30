@@ -1,0 +1,314 @@
+{
+ "params": {
+  "battery_kwh": 20.0,
+  "solar_kwp": 60.0,
+  "days": 7,
+  "battery_kw": null,
+  "solar_source": "simulated",
+  "seed": 42
+ },
+ "solar_label": "simulated",
+ "caps": [
+  14,
+  20,
+  25,
+  30,
+  40,
+  50
+ ],
+ "policies": [
+  "none",
+  "profit",
+  "fair"
+ ],
+ "rows": [
+  {
+   "cap_kw": 14,
+   "none": {
+    "dark_min": {
+     "T1 poorest": 178.06933290003738,
+     "T2 low": 177.91886061781565,
+     "T3 middle": 178.2063762990853,
+     "T4 upper": 178.2096511152468
+    },
+    "dark_min_ref": {
+     "T1 poorest": 44.517333225009345,
+     "T2 low": 44.47971515445391,
+     "T3 middle": 44.55159407477132,
+     "T4 upper": 44.5524127788117
+    },
+    "ens_kwh": 734.5723948402831
+   },
+   "profit": {
+    "dark_min": {
+     "T1 poorest": 263.44145308237006,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "dark_min_ref": {
+     "T1 poorest": 65.86036327059252,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "ens_kwh": 614.3172198337181
+   },
+   "fair": {
+    "dark_min": {
+     "T1 poorest": 34.778032618322,
+     "T2 low": 37.39943454502916,
+     "T3 middle": 37.896760879228104,
+     "T4 upper": 32.97668248942649
+    },
+    "dark_min_ref": {
+     "T1 poorest": 8.6945081545805,
+     "T2 low": 9.34985863625729,
+     "T3 middle": 9.474190219807026,
+     "T4 upper": 8.244170622356622
+    },
+    "ens_kwh": 614.3172198337181
+   }
+  },
+  {
+   "cap_kw": 20,
+   "none": {
+    "dark_min": {
+     "T1 poorest": 132.72475314739725,
+     "T2 low": 132.55645991934688,
+     "T3 middle": 132.85823470951075,
+     "T4 upper": 132.81620616070205
+    },
+    "dark_min_ref": {
+     "T1 poorest": 33.18118828684931,
+     "T2 low": 33.13911497983672,
+     "T3 middle": 33.21455867737769,
+     "T4 upper": 33.20405154017551
+    },
+    "ens_kwh": 547.9523461602598
+   },
+   "profit": {
+    "dark_min": {
+     "T1 poorest": 74.89573964711475,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "dark_min_ref": {
+     "T1 poorest": 18.723934911778688,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "ens_kwh": 427.69717115369497
+   },
+   "fair": {
+    "dark_min": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "dark_min_ref": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "ens_kwh": 427.6971711536949
+   }
+  },
+  {
+   "cap_kw": 25,
+   "none": {
+    "dark_min": {
+     "T1 poorest": 97.81071695776119,
+     "T2 low": 97.64929272420397,
+     "T3 middle": 97.89793580651727,
+     "T4 upper": 97.83900352967042
+    },
+    "dark_min_ref": {
+     "T1 poorest": 24.452679239440297,
+     "T2 low": 24.412323181050994,
+     "T3 middle": 24.474483951629317,
+     "T4 upper": 24.459750882417605
+    },
+    "ens_kwh": 404.18971203725766
+   },
+   "profit": {
+    "dark_min": {
+     "T1 poorest": 34.20079192715937,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "dark_min_ref": {
+     "T1 poorest": 8.550197981789843,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "ens_kwh": 283.93453703069264
+   },
+   "fair": {
+    "dark_min": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "dark_min_ref": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "ens_kwh": 283.9345370306926
+   }
+  },
+  {
+   "cap_kw": 30,
+   "none": {
+    "dark_min": {
+     "T1 poorest": 66.62558118218442,
+     "T2 low": 66.45787860035587,
+     "T3 middle": 66.66297043963377,
+     "T4 upper": 66.60033671513665
+    },
+    "dark_min_ref": {
+     "T1 poorest": 16.656395295546105,
+     "T2 low": 16.614469650088967,
+     "T3 middle": 16.665742609908442,
+     "T4 upper": 16.650084178784162
+    },
+    "ens_kwh": 275.7613274438904
+   },
+   "profit": {
+    "dark_min": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "dark_min_ref": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "ens_kwh": 155.50615243732545
+   },
+   "fair": {
+    "dark_min": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "dark_min_ref": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "ens_kwh": 155.50615243732548
+   }
+  },
+  {
+   "cap_kw": 40,
+   "none": {
+    "dark_min": {
+     "T1 poorest": 20.256957603447756,
+     "T2 low": 20.2100148694891,
+     "T3 middle": 20.208648273273532,
+     "T4 upper": 20.23784954581924
+    },
+    "dark_min_ref": {
+     "T1 poorest": 5.064239400861939,
+     "T2 low": 5.052503717372275,
+     "T3 middle": 5.052162068318383,
+     "T4 upper": 5.05946238645481
+    },
+    "ens_kwh": 85.014973275173
+   },
+   "profit": {
+    "dark_min": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "dark_min_ref": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "ens_kwh": 1.1905535706113743
+   },
+   "fair": {
+    "dark_min": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "dark_min_ref": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "ens_kwh": 1.1905535706113712
+   }
+  },
+  {
+   "cap_kw": 50,
+   "none": {
+    "dark_min": {
+     "T1 poorest": 0.28948445699384157,
+     "T2 low": 0.2863533742751344,
+     "T3 middle": 0.2959637793547106,
+     "T4 upper": 0.2843615554083346
+    },
+    "dark_min_ref": {
+     "T1 poorest": 0.07237111424846039,
+     "T2 low": 0.0715883435687836,
+     "T3 middle": 0.07399094483867764,
+     "T4 upper": 0.07109038885208364
+    },
+    "ens_kwh": 3.0057285771763422
+   },
+   "profit": {
+    "dark_min": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "dark_min_ref": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "ens_kwh": 0.0
+   },
+   "fair": {
+    "dark_min": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "dark_min_ref": {
+     "T1 poorest": 0.0,
+     "T2 low": 0.0,
+     "T3 middle": 0.0,
+     "T4 upper": 0.0
+    },
+    "ens_kwh": 0.0
+   }
+  }
+ ]
+}

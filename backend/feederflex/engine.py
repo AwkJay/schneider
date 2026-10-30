@@ -236,6 +236,7 @@ class Simulation:
             solve_ms_mean=float(np.mean(self.solve_ms)) if self.solve_ms else 0.0,
             solve_ms_max=float(np.max(self.solve_ms)) if self.solve_ms else 0.0,
             n_solves=len(self.solve_ms),
+            actions=self.actions_count,
         )
 
     def run_to_end(self):
