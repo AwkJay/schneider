@@ -75,9 +75,10 @@ def test_default_preset_is_calibrated():
     c = TestClient(app)
     meta = c.get("/api/meta").json()
     ids = [p["id"] for p in meta["presets"]]
-    assert ids == ["calibrated", "stress"]
+    assert ids == ["calibrated", "shortage", "stress"]
     assert meta["presets"][0]["label"] == "Typical rural evening (ESMI-calibrated)"
-    assert meta["presets"][1]["evening_cap_kw"] == 14.0
+    assert meta["presets"][1]["evening_cap_kw"] == 20.0
+    assert meta["presets"][2]["evening_cap_kw"] == 14.0
     assert meta["defaults"]["evening_cap_kw"] == meta["presets"][0]["evening_cap_kw"]
     s = c.post("/api/sim/start", json={}).json()
     assert s["params"]["evening_cap_kw"] == meta["presets"][0]["evening_cap_kw"]

@@ -21,9 +21,11 @@ PLURAL = {"pump": "pumps", "geyser": "geysers", "AC": "ACs"}
 # the no-battery case gives about 18 min dark per evening, the Prayas ESMI average
 # for rural Maharashtra (docs/EVIDENCE.md).
 CALIBRATED_CAP_KW = 40.7
+SHORTAGE_CAP_KW = 20.0
 STRESS_CAP_KW = 14.0
 PRESETS = [
     dict(id="calibrated", label="Typical rural evening (ESMI-calibrated)", evening_cap_kw=CALIBRATED_CAP_KW),
+    dict(id="shortage", label="Shortage evening", evening_cap_kw=SHORTAGE_CAP_KW),
     dict(id="stress", label="Stress test", evening_cap_kw=STRESS_CAP_KW),
 ]
 

@@ -106,7 +106,7 @@ export default function Operator({ sim }: { sim: Any }) {
             <h2>Scenario knobs</h2>
             <div className="row" style={{ marginTop: 8 }}>
               <label className="f">Scenario preset
-                <select value={(meta?.presets ?? []).find((x: Any) => x.evening_cap_kw === f.evening_cap_kw)?.id ?? 'custom'}
+                <select style={{ width: 372 }} value={(meta?.presets ?? []).find((x: Any) => x.evening_cap_kw === f.evening_cap_kw)?.id ?? 'custom'}
                   onChange={(e) => { const x = (meta?.presets ?? []).find((q: Any) => q.id === e.target.value); if (x) set('evening_cap_kw', x.evening_cap_kw) }}>
                   {(meta?.presets ?? []).map((x: Any) => <option key={x.id} value={x.id}>{x.label} ({x.evening_cap_kw} kW)</option>)}
                   <option value="custom" disabled>Custom limit</option>
