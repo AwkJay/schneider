@@ -24,7 +24,7 @@ class Controller:
         self.ent = sc.entitlement()
         self.cap_g = self.ent * sc.battery_kwh
         self.soc = 0.5 * self.cap_g.copy()
-        self.kwh_hh = np.array([g["kwh_hh_day"] for g in sc.groups])
+        self.kwh_hh = np.array([g["kwh_day"] / g["n_hh"] for g in sc.groups])   # ability-to-pay proxy, as in reference
         self.plan: D.WindowPlan | None = None
         self.plan_end = 0
         self.forecast_demand: np.ndarray | None = None   # last re-forecast (n,G)
