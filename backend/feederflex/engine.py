@@ -17,10 +17,21 @@ APPLIANCE = {"T1 poorest": "pump", "T2 low": "pump", "T3 middle": "geyser", "T4 
 PLURAL = {"pump": "pumps", "geyser": "geysers", "AC": "ACs"}
 
 
+# Evening limit presets. The calibrated value comes from scripts/calibrate_esmi.py:
+# the no-battery case gives about 18 min dark per evening, the Prayas ESMI average
+# for rural Maharashtra (docs/EVIDENCE.md).
+CALIBRATED_CAP_KW = 40.7
+STRESS_CAP_KW = 14.0
+PRESETS = [
+    dict(id="calibrated", label="Typical rural evening (ESMI-calibrated)", evening_cap_kw=CALIBRATED_CAP_KW),
+    dict(id="stress", label="Stress test", evening_cap_kw=STRESS_CAP_KW),
+]
+
+
 @dataclass
 class Params:
     policy: str = "fair"
-    evening_cap_kw: float = 14.0
+    evening_cap_kw: float = CALIBRATED_CAP_KW
     battery_kwh: float = 20.0
     solar_kwp: float = 60.0
     days: int = 7
@@ -217,10 +228,7 @@ class Simulation:
             dark_min_avg_per_evening=dark_avg,
             dark_min_today=dark_today,
             dark_today_day=day + 1,
-            dark_min_avg_per_evening_ref=metrics.to_ref(dark_avg),
-            dark_min_today_ref=metrics.to_ref(dark_today),
             worst_evening_min=metrics.worst_evening(sc, self.sv_c, up),
-            worst_evening_min_ref=metrics.to_ref(metrics.worst_evening(sc, self.sv_c, up)),
             crit_served_pct=metrics.crit_served_pct(sc, self.sv_c, up),
             fairness_gap_pp=metrics.fairness_gap_pp(sc, self.sv_c, up),
             fairness_gap_min_today=metrics.fairness_gap_min(dark_today),

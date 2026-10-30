@@ -4,7 +4,7 @@ import type { Any } from './api'
 import { C, POLICY_LABEL, TIERS } from './api'
 import { Kpi } from './Discom'
 
-export default function Operator({ sim, conv }: { sim: Any; conv: string }) {
+export default function Operator({ sim }: { sim: Any }) {
   const { st, meta, playing, setPlaying, speed, setSpeed, step, start, fault } = sim
   const [form, setForm] = useState<Any>(null)
   if (!st) return null
@@ -15,8 +15,7 @@ export default function Operator({ sim, conv }: { sim: Any; conv: string }) {
   const set = (k: string, v: Any) => setForm({ ...f, [k]: v })
   const s = st.series
   const m = st.metrics
-  const key = conv === 'ref' ? '_ref' : ''
-  const today = m['dark_min_today' + key], avg = m['dark_min_avg_per_evening' + key]
+  const today = m.dark_min_today, avg = m.dark_min_avg_per_evening
   const gap = (() => { const v = Object.values(today) as number[]; return Math.max(...v) - Math.min(...v) })()
   const socData = s.hour.map((h: number, i: number) => ({ h, soc: s.soc_kwh[i], kw: s.battery_kw[i] }))
   const bars = TIERS.map((t) => ({ tier: t.split(' ')[0], today: today[t], avg: avg[t] }))
@@ -61,7 +60,7 @@ export default function Operator({ sim, conv }: { sim: Any; conv: string }) {
           <div className="grid" style={{ gridTemplateColumns: '1fr 1fr' }}>
             <div className="card">
               <h2>Minutes dark per tier</h2>
-              <div className="note">Latest evening and run average. {conv === 'ref' ? 'Phase 1 reference basis.' : 'Corrected basis.'}</div>
+              <div className="note">Latest evening and run average.</div>
               <div style={{ height: 220 }}>
                 <ResponsiveContainer>
                   <BarChart data={bars}>
@@ -106,6 +105,13 @@ export default function Operator({ sim, conv }: { sim: Any; conv: string }) {
           <div className="card">
             <h2>Scenario knobs</h2>
             <div className="row" style={{ marginTop: 8 }}>
+              <label className="f">Scenario preset
+                <select value={(meta?.presets ?? []).find((x: Any) => x.evening_cap_kw === f.evening_cap_kw)?.id ?? 'custom'}
+                  onChange={(e) => { const x = (meta?.presets ?? []).find((q: Any) => q.id === e.target.value); if (x) set('evening_cap_kw', x.evening_cap_kw) }}>
+                  {(meta?.presets ?? []).map((x: Any) => <option key={x.id} value={x.id}>{x.label} ({x.evening_cap_kw} kW)</option>)}
+                  <option value="custom" disabled>Custom limit</option>
+                </select>
+              </label>
               <label className="f">Policy
                 <select value={f.policy} onChange={(e) => set('policy', e.target.value)}>
                   {Object.entries(POLICY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

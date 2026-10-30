@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from . import compare as C
 from . import economics, views
 from .dispatch import POLICIES
-from .engine import Params, Simulation
+from .engine import CALIBRATED_CAP_KW, PRESETS, Params, Simulation
 from .scenario import TIER_NAMES, find_solar_csv
 
 app = FastAPI(title="Feeder Flex", version="0.1.0")
@@ -23,7 +23,7 @@ _sim: Simulation | None = None
 
 class StartBody(BaseModel):
     policy: str = "fair"
-    evening_cap_kw: float = 14.0
+    evening_cap_kw: float = CALIBRATED_CAP_KW
     battery_kwh: float = 20.0
     solar_kwp: float = 60.0
     days: int = 7
@@ -72,9 +72,9 @@ def meta():
                    source_url="https://re.jrc.ec.europa.eu/pvg_tools/en/" if csv else None),
         policies=list(POLICIES),
         defaults=Params().__dict__,
+        presets=PRESETS,
         dark_minutes_note=("Dark minutes = unmet basic-load energy divided by the tier's mean basic evening "
-                           "draw. The Phase 1 reference script divides by an extra factor of 4, so its "
-                           "figures are 4x smaller. Both are returned (dark_min and dark_min_ref)."),
+                           "draw per household."),
     )
 
 
@@ -131,7 +131,7 @@ def _base(evening_cap_kw, battery_kwh, solar_kwp, days, solar_source) -> Params:
 
 
 @app.get("/api/compare")
-def compare(evening_cap_kw: float = 14.0, battery_kwh: float = 20.0, solar_kwp: float = 60.0,
+def compare(evening_cap_kw: float = CALIBRATED_CAP_KW, battery_kwh: float = 20.0, solar_kwp: float = 60.0,
             days: int = 7, solar_source: str = "simulated"):
     return C.compare(_base(evening_cap_kw, battery_kwh, solar_kwp, days, solar_source))
 
