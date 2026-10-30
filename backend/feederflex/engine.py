@@ -25,7 +25,7 @@ class Params:
     solar_kwp: float = 60.0
     days: int = 7
     battery_kw: float | None = None
-    solar_source: str = "auto"
+    solar_source: str = "simulated"
     seed: int = 42
 
     def key(self):
@@ -205,11 +205,18 @@ class Simulation:
         dark_avg = metrics.dark_minutes_per_evening(sc, self.sv_c, up)
         ens_tot, ens_crit = metrics.ens(sc, self.sv_c, self.sv_f, up)
         sd = metrics.interruptions(sc, self.sv_c, up)
-        day = max(up - 1, 0) // STEPS_PER_DAY
-        dark_today = metrics.dark_minutes_day(sc, self.sv_c, day, up) if up else {t: 0.0 for t in TIER_NAMES}
+        # "today" = the most recent evening that has started (partial evenings count)
+        played_eve = np.nonzero(sc.eve[:up])[0]
+        if len(played_eve):
+            day = int(played_eve[-1]) // STEPS_PER_DAY
+            dark_today = metrics.dark_minutes_day(sc, self.sv_c, day, up)
+        else:
+            day = 0
+            dark_today = {t: 0.0 for t in TIER_NAMES}
         return dict(
             dark_min_avg_per_evening=dark_avg,
             dark_min_today=dark_today,
+            dark_today_day=day + 1,
             dark_min_avg_per_evening_ref=metrics.to_ref(dark_avg),
             dark_min_today_ref=metrics.to_ref(dark_today),
             worst_evening_min=metrics.worst_evening(sc, self.sv_c, up),
