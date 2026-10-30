@@ -133,22 +133,22 @@ battery    capex |     REVENUE-WEIGHTED     |      CROSS-SUBSIDY       |  T1 gai
 ## Human units — `human.py`
 
 The percentages above, converted to what a household actually experiences.
-Critical evening draw per household: T1 370 W, T2 494 W, T3 584 W, T4 662 W.
+Critical evening draw per household: T1 92 W, T2 123 W, T3 146 W, T4 165 W.
 Window is 18:00–23:00 (5 h), where the entire deficit sits.
 
 ```
 MINUTES OF DARK PER EVENING (critical load unmet, week mean)
 scenario                          T1 poorest    T2     T3     T4 upper
 -----------------------------------------------------------------------
-S0  no storage                          44      44     44      44
-S1  naive greedy                        31      25     16       2
-S2  revenue-weighted (unregulated)      66       0      0       0     <-- WORSE than no battery
-S3r rolling cross-subsidy                8      10     10       8
+S0  no storage                         178     178    178     178
+S1  naive greedy                       125     101     63       8
+S2  revenue-weighted (unregulated)     263       0      0       0     <-- WORSE than no battery
+S3r rolling cross-subsidy               35      37     38      33
 ```
 
 **The headline the pitch should lead with:** an unregulated shared battery makes the
-poorest household's evening *worse* than owning nothing — 44 min of dark becomes 66.
-The fairness ledger returns 58 minutes of light per evening to that household.
+poorest household's evening *worse* than owning nothing — 178 min of dark becomes 263.
+The fairness ledger returns 228 minutes of light per evening to that household.
 
 ```
 WHO PAYS FOR IT — flexible load served (%)
@@ -158,7 +158,7 @@ S3r rolling cross-subsidy       65.4    66.3    66.9    66.4    <-- T4 gives up 
 ```
 The cross-subsidy is financed almost entirely out of the better-off tier's
 *flexible* load (pump, geyser, AC pre-cool), not its critical load. T4 critical
-falls only 100.0% -> 96.1% — about 8 minutes per evening. Say that number out
+falls only 100.0% -> 96.1% — about 33 minutes per evening. Say that number out
 loud in the pitch; it is what makes the rule politically survivable.
 
 ```
@@ -180,13 +180,13 @@ evening demand). Sweeping it, 20 kWh pack, minutes of dark per evening for T1:
 
 ```
 cap kW  (% eve mean)   S0 no batt   S2 rev-wtd T1/T4   S3 ledger T1/T4   ENS
- 14  (40%)                 45           66 / 0             10 / 9         614
- 20  (57%)                 33           19 / 0              0 / 0         428
- 25  (71%)                 24            9 / 0              0 / 0         284
- 30  (85%)                 17            0 / 0              0 / 0         156
- 40 (113%)                  5            0 / 0              0 / 0           1
+ 14  (40%)                178          263 / 0             35 / 33         614
+ 20  (57%)                133           75 / 0              0 / 0          428
+ 25  (71%)                 98           34 / 0              0 / 0          284
+ 30  (85%)                 67            0 / 0              0 / 0          156
+ 40 (113%)                 20            0 / 0              0 / 0            1
 ```
-"Worse than no battery" (66 > 45) is specific to the 14 kW case. The general result
+"Worse than no battery" (263 > 178) is specific to the 14 kW case. The general result
 holds at every cap where scarcity exists: revenue-weighted dispatch leaves T4 at zero
 and dumps the whole shortfall on T1; the ledger equalises at identical ENS.
 

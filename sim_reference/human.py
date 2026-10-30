@@ -23,7 +23,7 @@ idx   = {t: [i for i, g in enumerate(sc["groups"]) if g["tier"] == t] for t in t
 nhh   = {t: sum(g["n_hh"] for g in sc["groups"] if g["tier"] == t) for t in tiers}
 
 # mean critical evening draw per household, in watts
-pw = {t: dc[eve][:, idx[t]].sum() / (eve.sum() * 0.25) / nhh[t] * 1000 for t in tiers}
+pw = {t: dc[eve][:, idx[t]].sum() / eve.sum() / nhh[t] * 1000 for t in tiers}
 print("critical evening draw per household (W):",
       {t.split()[0]: round(pw[t]) for t in tiers})
 print(f"evening window {EVE_H:.0f} h/day x 7 days = {EVE_H*7:.0f} h/week\n")
