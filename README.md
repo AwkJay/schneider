@@ -1,6 +1,6 @@
 # Feeder Flex prototype
 
-A working prototype of the Feeder Flex controller from Phase 1, with a live optimiser, a REST API and a web dashboard. One feeder with 150 simulated homes in 4 tiers, one shared 20 kWh / 10 kW battery, 60 kWp solar, and a DISCOM evening import limit (14 kW by default).
+A working prototype of the Feeder Flex controller from Phase 1, with a live optimiser, a REST API and a web dashboard. One feeder with 150 simulated homes in 4 tiers, one shared 20 kWh / 10 kW battery, 60 kWp solar, and a DISCOM evening import limit (40.7 kW by default, 14 kW as a stress test).
 
 The controller keeps feeder import under the evening limit, runs the shared battery, and delays flexible loads (pumps, geysers, ACs). Fair rule: every house gets at least 95% of its basic load (lights, fan, phone charging, fridge) every day. The basic circuit is never switched by the controller.
 
@@ -12,7 +12,7 @@ The controller keeps feeder import under the evening limit, runs the shared batt
 
 Or with Docker: `docker build -t feederflex . && docker run -p 8000:8000 feederflex`.
 
-Tests: `cd backend && ../.venv/bin/python -m pytest` (16 tests, about 20 s). Frontend dev: `cd frontend && npm run dev` (proxies /api to port 8000).
+Tests: `cd backend && ../.venv/bin/python -m pytest` (19 tests, about 30 s). Frontend dev: `cd frontend && npm run dev` (proxies /api to port 8000).
 
 ## Architecture
 
@@ -36,20 +36,27 @@ Fail-safe: `POST /api/sim/fault {"active": true}` takes the controller down. The
 
 ## Reproduced numbers
 
-Run on simulated solar, 7 days, 14 kW limit (test file `backend/tests/test_headline.py`). Minutes dark per evening on the Phase 1 reference basis, T1 / T4:
+Full tables, commands and limits are in `docs/RESULTS.md`. Short version, 7 days, simulated solar, minutes dark per evening (T1 / T4):
 
-| policy | reference | this code |
+| policy | calibrated, 40.7 kW | stress test, 14 kW |
 |---|---|---|
-| none | 44 / 44 | 45 / 45 |
-| greedy | 31 / 2 | 31 / 2 |
-| profit | 66 / 0 | 66 / 0 |
-| fair | 8 / 8 | 9 / 8 |
+| none | 18 / 18 | 178 / 178 |
+| greedy | 0 / 0 | 125 / 9 |
+| profit | 0 / 0 | 263 / 0 |
+| fair | 0 / 0 | 35 / 33 |
 
-ENS: 735 kWh (none) to 614 kWh (all battery policies). The evening-limit sweep matches `RESULTS.md` (none 33/24/17/5, profit T1 19/9/0/0, ENS 428/284/156/1 at 20/25/30/40 kW).
+ENS (kWh per week): 75 (none) and 1 (battery policies) when calibrated; 735 (none) and 614 (battery policies) under stress. The test file is `backend/tests/test_headline.py`.
 
-### Units problem in the Phase 1 minutes (important)
+Minutes dark = unmet basic-load energy divided by the tier's mean basic evening draw per household (about 92 W for T1 to 165 W for T4).
 
-`sim_reference/human.py` divides summed evening kW by `steps * 0.25` instead of `steps`, so its "mean basic draw per household" is 4 times too big (T1 370 W instead of 92 W) and every "minutes of dark" figure is 4 times too small. Correct values: none about 178 min, greedy 125/8 (T1/T4), profit 263/0, fair about 35/33 min per evening. The ranking and the ENS numbers are unchanged. The app shows the corrected minutes by default, with a switch in the header for the Phase 1 basis. Phase 1 documents that quote "44 minutes" and similar need checking.
+### Presets
+
+- Typical rural evening (ESMI-calibrated), the default: 40.7 kW evening limit. Prayas ESMI measured about 18 min of average evening outage in rural Maharashtra (`docs/EVIDENCE.md`); this is the limit at which the no-battery case gives 18 min for the average household. Find it again with `cd backend && ../.venv/bin/python scripts/calibrate_esmi.py`.
+- Stress test: 14 kW evening limit. This is the hard case where profit-first dispatch leaves the poorest tier worse off than no battery and the fair rule matters.
+
+At the calibrated limit the 20 kWh battery removes the shortfall for every policy, so profit and fair do not differ there.
+
+The evening-limit sweep (14, 20, 25, 30, 40, 50 kW) is in `docs/RESULTS.md`.
 
 ## Simulated vs real
 
@@ -57,8 +64,8 @@ ENS: 735 kWh (none) to 614 kWh (all battery policies). The evening-limit sweep m
 |---|---|
 | Households, demand profiles | simulated (4 tiers, 12 archetypes, seed 42) |
 | Meter readings | simulated; `CsvReplayMeters` is an untested stub for real data |
-| Solar | simulated by default (Phase 1 comparable). Optional real PVGIS hourly data for Nashik 2020 (`data/solar_nashik_pvgis.csv`, EU JRC PVGIS), choose "Public data" in the operator view |
-| DISCOM limit | assumed 14 kW evening limit; sweep 14 to 50 kW |
+| Solar | simulated by default. Optional real PVGIS hourly data for Nashik 2020 (`data/solar_nashik_pvgis.csv`, EU JRC PVGIS), choose "Public data" in the operator view |
+| DISCOM limit | calibrated to Prayas ESMI (40.7 kW) or 14 kW stress test; sweep 14 to 50 kW |
 | Economics | assumptions from `economics.py`; Rs3.97/unit is the co-op fee, not an MSEDCL tariff |
 | Battery, LP, MPC | real code; solve time about 50 to 80 ms per step on this machine |
 
