@@ -1,0 +1,40 @@
+CAPEX (2026 INR, assumptions unless marked project)
+  Rooftop solar 60 kWp                      Rs 2,880,000
+  Battery 20 kWh LFP                          Rs 360,000
+  10 kW hybrid PCS                            Rs 150,000
+  150 household controllers                   Rs 450,000
+  Feeder metering + edge controller            Rs 60,000
+  Protection, cabling, civil                  Rs 200,000
+  Contingency 10%                             Rs 410,000
+  TOTAL                                     Rs 4,510,000   = Rs 30,067 per household
+
+OPEX per year
+  Routine O&M 1.5% of capex                    Rs 67,650
+  Local operator honorarium Rs 6,000/mo        Rs 72,000
+  Connectivity, insurance, audit               Rs 30,000
+  Battery replacement reserve (8 yr)           Rs 45,000
+  Controller replacement reserve (10%/yr)       Rs 45,000
+  TOTAL                                       Rs 259,650   = Rs 21,638 per month
+
+Solar: 91,980 kWh/yr = 7,665 kWh/mo, 51% of village consumption (14,970 kWh/mo); credited at Rs 5.74/kWh = Rs 43,997/mo (needs virtual net metering)
+
+MONTHLY REVENUE REQUIREMENT BY FINANCING CASE
+  case                                           grant      EMI/mo   opex/mo   gross/mo   per hh  net of solar   net/hh
+  No grant, 10 yr loan @10%                       Rs 0   Rs 59,600 Rs 21,638  Rs 81,237   Rs 542     Rs 37,240   Rs 248
+  PM Surya Ghar CFA only (Rs 18,000/kW)   Rs 1,080,000   Rs 45,328 Rs 21,638  Rs 66,965   Rs 446     Rs 22,968   Rs 153
+  60% grant (CFA + CSR/DSM)               Rs 2,706,000   Rs 23,840 Rs 21,638  Rs 45,477   Rs 303      Rs 1,480    Rs 10
+
+HOUSEHOLD VIEW, CFA-only case, fee = Rs 50 fixed + p per unit consumed (gross fee, solar credited on bill)
+  p = Rs 3.97/unit.  Bill credit = 51% of units x Rs 5.74
+  tier         units     fee  solar credit  net/month   (negative = household saves)
+  T1 poorest      48  Rs 241        Rs 141     Rs 100
+  T2 low          78  Rs 360        Rs 229     Rs 131
+  T3 middle      120  Rs 527        Rs 353     Rs 174
+  T4 upper       225  Rs 944        Rs 661     Rs 282
+
+Flat alternative for comparison: Rs 446 per household per month gross
+
+SELF-OWNED INVERTER + 150 Ah TUBULAR (IndiaMART, 15 Sep 2026)
+  set price Rs 16,400-19,325; usable storage 0.90 kWh
+  amortised Rs 273-537 per month over 60-36 months
+  vs cooperative net cost, CFA-only case: T1 Rs 100, T4 Rs 282 per month

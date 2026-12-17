@@ -1,0 +1,21 @@
+PROJECT NAME
+Feeder Flex
+
+CHALLENGE
+Grid Reliability
+
+PROJECT DESCRIPTION
+
+In India, the evening is when the grid runs short. Solar output drops to zero after sunset, but household demand peaks around 9 pm. The DISCOM then has to limit the load on each feeder. MSEDCL already decides who gets power first during a shortage. After the Nashik storm in June 2026, homes were restored before farm pump feeders. But today this is decided over phone calls, with no fixed rule that anyone can check.
+
+Adding a battery does not solve this by itself. We simulated one distribution transformer with 150 households from four income groups, 60 kWp of rooftop solar and one shared 20 kWh battery, under a DISCOM evening limit. With no battery, every house sits in the dark for 44 minutes each evening. If the same battery is run to earn the most money, the richest house gets zero minutes of dark and the poorest gets 66, which is worse than having no battery at all.
+
+Feeder Flex is a small controller that sits at the transformer, on a Raspberry Pi. Every 15 minutes it reads the meters, keeps the feeder under the DISCOM's limit, runs the shared battery, and delays flexible loads like pumps, geysers and ACs when needed. On top of this we added one rule: every house gets at least 95% of its basic load (lights, fan, phone charging, fridge) every day. When supply is short, the controller delays other members' flexible loads to keep everyone's basic load on. It never switches the basic circuit, so if the controller fails, the lights stay on.
+
+Each home can check its own kWh balance in a Marathi app. The DISCOM gets a load forecast, suggested demand-response actions and a record of load shifted and losses saved. This is useful because MERC's 2024 rules ask DISCOMs to shift 7% of their peak demand within five years.
+
+Existing microgrid controllers optimise cost for a single owner, and European energy communities share extra solar among members. We did not find any that guarantee each house a minimum share when supply is short, and we found no Indian shared-battery scheme like this. The optimiser is a linear program that solves in 0.34 seconds, needs only a 12-hour forecast, and works with simple CT clamps on feeders that have no smart meters.
+
+In our simulation, the rule brings the poorest house from 44 down to 8 minutes of dark per evening, with the same total energy served. From a 20 kW evening limit upwards, no house sees any darkness at all.
+
+The system is owned by a co-op of the households. The fee is ₹50 fixed plus ₹3.97 per unit, so bigger users pay more. With the PM Surya Ghar subsidy, the poorest house pays about ₹100 a month after solar credit. For comparison, homes that own an inverter and battery already spend ₹270–540 a month on it. What we claim is more minutes of light and fairer sharing of them.

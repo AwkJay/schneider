@@ -1,0 +1,130 @@
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - generic [ref=e4]: Feeder Flex
+      - generic [ref=e5]: "Simulated feeder: 150 homes"
+      - generic [ref=e6]: "Meters: simulated"
+      - generic [ref=e7]: "Solar: simulated"
+      - generic "Dark minutes = unmet basic-load energy divided by the tier's mean basic evening draw. The Phase 1 reference script divides by an extra factor of 4, so its figures are 4x smaller. Both are returned (dark_min and dark_min_ref)." [ref=e8]:
+        - text: Dark-minute basis
+        - combobox "Dark-minute basis" [ref=e9]:
+          - option "Corrected" [selected]
+          - option "Phase 1 reference"
+    - navigation [ref=e10]:
+      - button "DISCOM view" [ref=e11] [cursor=pointer]
+      - button "Co-op operator" [ref=e12] [cursor=pointer]
+      - button "Household app" [ref=e13] [cursor=pointer]
+      - button "Compare" [active] [ref=e14] [cursor=pointer]
+    - main [ref=e15]:
+      - generic [ref=e393]:
+        - generic [ref=e394]:
+          - heading "Minutes dark per evening, by tier and policy" [level=2] [ref=e395]
+          - generic [ref=e396]: Evening limit 14 kW, battery 20 kWh, 7 days, solar simulated. Corrected basis.
+          - generic [ref=e399]:
+            - list [ref=e401]:
+              - listitem [ref=e402]:
+                - img "Fair rule legend icon" [ref=e403]
+                - text: Fair rule
+              - listitem [ref=e405]:
+                - img "Greedy battery legend icon" [ref=e406]
+                - text: Greedy battery
+              - listitem [ref=e408]:
+                - img "No battery legend icon" [ref=e409]
+                - text: No battery
+              - listitem [ref=e411]:
+                - img "Profit-first legend icon" [ref=e412]
+                - text: Profit-first
+            - application [ref=e414]:
+              - generic [ref=e477]:
+                - generic [ref=e478]:
+                  - generic [ref=e479]: T1
+                  - generic [ref=e481]: T2
+                  - generic [ref=e483]: T3
+                  - generic [ref=e485]: T4
+                - generic [ref=e487]:
+                  - generic [ref=e488]: 0 min
+                  - generic [ref=e490]: 70 min
+                  - generic [ref=e492]: 140 min
+                  - generic [ref=e494]: 210 min
+                  - generic [ref=e496]: 280 min
+        - generic [ref=e498]:
+          - table [ref=e499]:
+            - rowgroup [ref=e500]:
+              - row [ref=e501]:
+                - columnheader "Policy" [ref=e502]
+                - columnheader "Energy not served (kWh)" [ref=e503]
+                - columnheader "Fairness gap (min)" [ref=e504]
+                - columnheader "Worst basic served (%)" [ref=e505]
+                - columnheader "Interruptions" [ref=e506]
+                - columnheader "Peak evening import (kW)" [ref=e507]
+                - columnheader "Solve (ms)" [ref=e508]
+            - rowgroup [ref=e509]:
+              - row [ref=e510]:
+                - cell "No battery" [ref=e511]
+                - cell "735" [ref=e512]
+                - cell "0" [ref=e513]
+                - cell "78.5" [ref=e514]
+                - cell "28" [ref=e515]
+                - cell "14.0" [ref=e516]
+                - cell "-" [ref=e517]
+              - row [ref=e518]:
+                - cell "Greedy battery" [ref=e519]
+                - cell "614" [ref=e520]
+                - cell "117" [ref=e521]
+                - cell "84.9" [ref=e522]
+                - cell "14" [ref=e523]
+                - cell "14.0" [ref=e524]
+                - cell "-" [ref=e525]
+              - row [ref=e526]:
+                - cell "Profit-first" [ref=e527]
+                - cell "614" [ref=e528]
+                - cell "263" [ref=e529]
+                - cell "68.3" [ref=e530]
+                - cell "7" [ref=e531]
+                - cell "14.0" [ref=e532]
+                - cell "52" [ref=e533]
+              - row [ref=e534]:
+                - cell "Fair rule" [ref=e535]
+                - cell "614" [ref=e536]
+                - cell "5" [ref=e537]
+                - cell "95.4" [ref=e538]
+                - cell "89" [ref=e539]
+                - cell "14.0" [ref=e540]
+                - cell "47" [ref=e541]
+          - generic [ref=e542]: Energy not served is the same for the three battery policies. The fair rule changes who gets the light, not how much is lost.
+        - generic [ref=e543]:
+          - 'heading "Evening-limit sweep: minutes dark for the poorest (T1) and upper (T4) tier" [level=2] [ref=e544]'
+          - generic [ref=e545]: 20 kWh battery, 7 days. A looser DISCOM limit removes the problem; the fair rule matters where the limit is tight.
+          - generic [ref=e548]:
+            - list [ref=e550]:
+              - listitem [ref=e551]:
+                - img "Fair rule T1 legend icon" [ref=e552]
+                - text: Fair rule T1
+              - listitem [ref=e554]:
+                - img "Fair rule T4 legend icon" [ref=e555]
+                - text: Fair rule T4
+              - listitem [ref=e557]:
+                - img "No battery T1 legend icon" [ref=e558]
+                - text: No battery T1
+              - listitem [ref=e560]:
+                - img "Profit-first T1 legend icon" [ref=e561]
+                - text: Profit-first T1
+              - listitem [ref=e563]:
+                - img "Profit-first T4 legend icon" [ref=e564]
+                - text: Profit-first T4
+            - application [ref=e566]:
+              - generic [ref=e626]:
+                - generic [ref=e627]:
+                  - generic [ref=e628]: 14 kW
+                  - generic [ref=e630]: 20 kW
+                  - generic [ref=e632]: 25 kW
+                  - generic [ref=e634]: 30 kW
+                  - generic [ref=e636]: 40 kW
+                  - generic [ref=e638]: 50 kW
+                - generic [ref=e640]:
+                  - generic [ref=e641]: 0 min
+                  - generic [ref=e643]: 70 min
+                  - generic [ref=e645]: 140 min
+                  - generic [ref=e647]: 210 min
+                  - generic [ref=e649]: 280 min
+  - generic [aria-hidden] [ref=e109]: "14"

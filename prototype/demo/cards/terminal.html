@@ -1,0 +1,19 @@
+<!doctype html><html><head><meta charset="utf-8"><title>terminal</title>
+<style>
+html,body{margin:0;width:1920px;height:1080px;background:#12161C;overflow:hidden}
+.win{position:absolute;left:120px;top:90px;right:120px;bottom:90px;background:#0E1217;border-radius:14px;border:2px solid #2A3340;overflow:hidden}
+.tb{height:56px;background:#1B2430;color:#9AA6B5;font:26px 'Noto Sans',sans-serif;display:flex;align-items:center;padding-left:24px}
+pre{margin:0;padding:24px 30px;font:27px/1.38 'DejaVu Sans Mono','Noto Sans Mono',monospace;color:#D5DCE6;white-space:pre-wrap}
+.p{color:#3DBE80}.f{color:#E5604F}
+</style></head><body><div class="win"><div class="tb">feederflex / backend : pytest</div><pre id="t"></pre></div>
+<script>
+const params=new URLSearchParams(location.search); const total=+(params.get('dur')||16)*1000;
+fetch('../pytest_output.txt').then(r=>r.text()).then(txt=>{
+ const lines=txt.replace(/\n+$/,'').split('\n'); const el=document.getElementById('t');
+ const t0=performance.now(); let shown=0;
+ const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/PASSED/g,'<span class=p>PASSED</span>').replace(/(\d+ passed[^=]*)/,'<span class=p>$1</span>');
+ (function tick(){ const f=Math.min(1,(performance.now()-t0)/total); const n=Math.floor(f*lines.length);
+  if(n!==shown){shown=n; el.innerHTML=lines.slice(0,n).map(esc).join('\n')+'\n<span style="background:#D5DCE6"> </span>';}
+  if(f<1) requestAnimationFrame(tick); else el.innerHTML=lines.map(esc).join('\n'); })();
+});
+</script></body></html>

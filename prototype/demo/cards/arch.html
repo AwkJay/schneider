@@ -1,0 +1,23 @@
+<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="card.css"><title>arch</title>
+<style>
+.flow{display:flex;align-items:stretch;gap:0;margin:10px 0 30px}
+.box{flex:1;border:3px solid #3A4757;border-radius:14px;padding:22px 20px;background:#222D3B}
+.box b{display:block;font-size:34px;color:var(--amber);margin-bottom:8px}
+.box span{font-size:26px;color:#D5DCE6;line-height:1.35}
+.ar{width:54px;display:flex;align-items:center;justify-content:center;font-size:44px;color:var(--amber)}
+.pi{border-color:var(--amber)}
+</style></head><body>
+<div class="kick fade" style="animation-delay:.2s">Architecture</div>
+<h2 class="fade" style="animation-delay:.5s;font-size:56px">One small controller at the transformer</h2>
+<div class="flow fade" style="animation-delay:1.3s">
+ <div class="box"><b>Meters</b><span>150 houses, feeder, solar, battery. Simulated today; a CSV replay stub is ready for real data</span></div><div class="ar">&rarr;</div>
+ <div class="box pi"><b>Controller (Pi class)</b><span>Rolling MPC: 24 h look-ahead, re-plan every 6 h, 15 min steps. LP solved with HiGHS</span></div><div class="ar">&rarr;</div>
+ <div class="box"><b>Actions</b><span>Delay pumps, geysers, ACs. Run the shared 20 kWh / 10 kW battery</span></div><div class="ar">&rarr;</div>
+ <div class="box"><b>Apps</b><span>DISCOM view, co-op operator, household app in Marathi and English</span></div>
+</div>
+<ul>
+<li class="fade" style="animation-delay:3s">Basic circuit is never switched by the controller, so lights stay on if it fails</li>
+<li class="fade" style="animation-delay:4.5s">One LP solve takes 40 to 60 ms on my laptop. The budget in my write-up is 0.34 s</li>
+<li class="fade" style="animation-delay:6s">Not yet tested on a Raspberry Pi. That is the first hardware step</li>
+</ul>
+</body></html>

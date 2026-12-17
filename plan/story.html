@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="The human story, spoken pitch script, slide outline and field interview for Feeder Flex — Yuva Yodha 2026, Challenge 03.">
+<title>Sixty-Six Minutes of Dark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+<style>
+:root{
+  --ground:#EFF3F7; --surface:#FFFFFF; --surface-2:#E7EDF3;
+  --ink:#141D26; --ink-2:#3D4B59; --muted:#66788A;
+  --line:#D3DCE5; --line-strong:#B4C2CF;
+  --accent:#9E6210; --accent-soft:#F4E3C8;
+  --risk:#9E2B22; --risk-soft:#F7DFDC;
+  --good:#1D6349; --good-soft:#D8EDE4;
+  --shadow:0 1px 2px rgba(20,29,38,.06),0 8px 24px -12px rgba(20,29,38,.18);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ground:#0E151C; --surface:#161F29; --surface-2:#1E2833;
+    --ink:#E5EBF1; --ink-2:#BAC7D4; --muted:#8698A8;
+    --line:#26323E; --line-strong:#3A4956;
+    --accent:#E3A64C; --accent-soft:#2B2113;
+    --risk:#E58279; --risk-soft:#2E1A18;
+    --good:#6DC3A0; --good-soft:#132A22;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -12px rgba(0,0,0,.6);
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0E151C; --surface:#161F29; --surface-2:#1E2833;
+  --ink:#E5EBF1; --ink-2:#BAC7D4; --muted:#8698A8;
+  --line:#26323E; --line-strong:#3A4956;
+  --accent:#E3A64C; --accent-soft:#2B2113;
+  --risk:#E58279; --risk-soft:#2E1A18;
+  --good:#6DC3A0; --good-soft:#132A22;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -12px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box;}
+body{margin:0; background:var(--ground); color:var(--ink);
+  font-family:"Source Serif 4",Georgia,serif; font-size:16.5px; line-height:1.6;
+  -webkit-font-smoothing:antialiased;}
+.wrap{max-width:1120px; margin:0 auto; padding:0 28px 96px;}
+.col{max-width:660px;}
+
+.mast{padding:56px 0 34px; border-bottom:2px solid var(--ink); margin-bottom:8px;}
+.eyebrow{font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:11.5px; font-weight:500;
+  letter-spacing:.16em; text-transform:uppercase; color:var(--accent);}
+h1{font-family:Archivo,"Helvetica Neue",sans-serif; font-weight:700;
+  font-size:clamp(34px,5.6vw,54px); line-height:1.03; letter-spacing:-.028em;
+  margin:12px 0 0; text-wrap:balance;}
+.dek{max-width:650px; margin:16px 0 0; font-size:19px; line-height:1.5; color:var(--ink-2); text-wrap:pretty;}
+.status{margin-top:24px; padding:14px 18px; background:var(--surface);
+  border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:3px;
+  font-size:15.5px; box-shadow:var(--shadow); max-width:660px;}
+
+section{padding-top:56px;}
+h2{font-family:Archivo,sans-serif; font-weight:600; font-size:clamp(24px,3.2vw,31px);
+  letter-spacing:-.02em; line-height:1.15; margin:0 0 6px; text-wrap:balance;}
+h3{font-family:Archivo,sans-serif; font-weight:600; font-size:18px; letter-spacing:-.01em;
+  margin:34px 0 8px;}
+.num{font-family:"IBM Plex Mono",monospace; font-size:12px; font-weight:600;
+  letter-spacing:.14em; color:var(--muted); display:block; margin-bottom:10px;}
+p{margin:0 0 14px; max-width:660px; text-wrap:pretty;}
+strong{font-weight:600;}
+a{color:var(--accent);}
+ul,ol{max-width:660px; padding-left:20px; margin:0 0 14px;}
+li{margin-bottom:7px;}
+
+/* ---- the hook ---- */
+.hook{background:var(--surface); border:1px solid var(--line);
+  border-left:3px solid var(--accent); border-radius:3px; padding:24px 26px;
+  max-width:660px; box-shadow:var(--shadow); margin:18px 0 0;}
+.hook p{font-size:20px; line-height:1.45; margin:0 0 12px;}
+.hook p:last-child{margin:0;}
+
+/* ---- dark-minutes chart ---- */
+.chart{max-width:660px; margin:22px 0 10px; display:grid; gap:11px;}
+.bar{display:grid; grid-template-columns:190px 1fr 62px; align-items:center; gap:14px;
+  font-family:"IBM Plex Mono",monospace; font-size:12.5px;}
+.bar .lab{color:var(--ink-2); text-align:right; line-height:1.3;}
+.bar .track{height:22px; background:var(--surface-2); border-radius:2px; overflow:hidden;}
+.bar .fill{height:100%; background:var(--line-strong);}
+.bar .fill.bad{background:var(--risk);}
+.bar .fill.good{background:var(--good);}
+.bar .val{font-weight:600; font-variant-numeric:tabular-nums;}
+.chart-note{font-size:14px; color:var(--muted); max-width:660px; margin-top:12px;}
+
+/* ---- scenes ---- */
+.scene{max-width:660px; border-top:1px solid var(--line); padding-top:22px; margin-top:30px;}
+.scene .when{font-family:"IBM Plex Mono",monospace; font-size:11.5px; font-weight:500;
+  letter-spacing:.14em; text-transform:uppercase; color:var(--accent); display:block; margin-bottom:8px;}
+.scene h3{margin-top:0;}
+
+/* ---- spoken script ---- */
+.script{max-width:760px; margin-top:8px;}
+.line{display:grid; grid-template-columns:76px 1fr; gap:18px; padding:14px 0;
+  border-bottom:1px solid var(--line); align-items:start;}
+.line .t{font-family:"IBM Plex Mono",monospace; font-size:11.5px; font-weight:500;
+  color:var(--muted); letter-spacing:.06em; padding-top:7px; font-variant-numeric:tabular-nums;}
+.line .say{font-size:19.5px; line-height:1.5;}
+.line .say em{color:var(--accent); font-style:normal; font-weight:600;}
+.dir{font-family:"IBM Plex Mono",monospace; font-size:11.5px; letter-spacing:.06em;
+  text-transform:uppercase; color:var(--muted); margin-top:9px; display:block;}
+
+/* ---- slides ---- */
+.slide{display:grid; grid-template-columns:44px 1fr; gap:16px; max-width:760px;
+  border-top:1px solid var(--line); padding:16px 0;}
+.slide .n{font-family:"IBM Plex Mono",monospace; font-size:20px; font-weight:600;
+  color:var(--line-strong); line-height:1.1;}
+.slide h4{font-family:Archivo,sans-serif; font-size:16px; font-weight:600; margin:0 0 5px;}
+.slide p{font-size:15px; margin:0 0 6px;}
+.slide .onscreen{font-family:"IBM Plex Mono",monospace; font-size:12.5px; color:var(--muted);
+  line-height:1.5;}
+
+/* ---- field Q ---- */
+.q{max-width:660px; border-left:2px solid var(--line-strong); padding:0 0 0 18px; margin:26px 0;}
+.q .ask{font-family:Archivo,sans-serif; font-weight:600; font-size:16px; margin:0 0 8px;}
+.q .ans{font-size:15.5px; color:var(--ink-2); margin:0;}
+.q .why{font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted);
+  margin-top:8px; line-height:1.5;}
+.guess{border-bottom:1.5px dotted var(--accent); }
+
+table{border-collapse:collapse; width:100%; max-width:760px; font-size:14.5px; margin:14px 0 6px;}
+th,td{text-align:left; padding:9px 12px; border-bottom:1px solid var(--line); vertical-align:top;}
+th{font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.1em;
+  text-transform:uppercase; color:var(--muted); font-weight:500;}
+td.mono{font-family:"IBM Plex Mono",monospace; font-size:13px;}
+.scroll{overflow-x:auto;}
+
+.warn{background:var(--risk-soft); border:1px solid var(--risk); border-radius:3px;
+  padding:15px 18px; max-width:660px; margin:18px 0; font-size:15.5px;}
+.warn strong{color:var(--risk);}
+.ok{background:var(--good-soft); border:1px solid var(--good); border-radius:3px;
+  padding:15px 18px; max-width:660px; margin:18px 0; font-size:15.5px;}
+
+footer{margin-top:70px; padding-top:22px; border-top:1px solid var(--line);
+  font-family:"IBM Plex Mono",monospace; font-size:12px; color:var(--muted); line-height:1.7;}
+:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;}}
+@media (max-width:640px){
+  .bar{grid-template-columns:1fr; gap:5px;}
+  .bar .lab{text-align:left;}
+  .line{grid-template-columns:1fr; gap:4px;}
+  .line .t{padding-top:0;}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="mast">
+  <span class="eyebrow">Feeder Flex · Yuva Yodha 2026 · the story, not the code</span>
+  <h1>Sixty-Six Minutes of Dark</h1>
+  <p class="dek">The human story, the words you say on stage, the slides behind you, and the questions to ask when you get to the village. Companion to <strong>feeder-flex-plan.html</strong>, which holds the engineering.</p>
+  <div class="status">
+    <strong>Every number here is output from <code>sim/human.py</code> and <code>sim/run_week.py</code></strong> — not illustration. Names, the village and the household details are a <strong>composite drawn from published survey data</strong> and are marked <span class="guess">like this</span>. Replace each one with a reported fact after the field visit. Do not present a composite as a real family on stage.
+  </div>
+</header>
+
+<section>
+  <span class="num">01</span>
+  <h2>The one thing to say</h2>
+  <div class="hook">
+    <p>A shared village battery, built the obvious way, <strong>takes light away from the poorest house and gives it to the richest.</strong></p>
+    <p>Nobody decides this. Arithmetic does.</p>
+    <p>We wrote the rule that stops it. It returns <strong>58 minutes of light a night</strong> to the poorest household — and it costs the village <strong>nothing</strong>. Not one extra kilowatt-hour.</p>
+  </div>
+  <p style="margin-top:20px">Everything else in the pitch is support for those three sentences. If you have thirty seconds, say only those.</p>
+</section>
+
+<section>
+  <span class="num">02</span>
+  <h2>The number that is the story</h2>
+  <p>Minutes the poorest household spends in the dark, per evening, averaged over a week. 150 households, one 20 kWh shared pack, 60 kWp of rooftop solar, evening window 18:00–23:00.</p>
+
+  <div class="chart">
+    <div class="bar">
+      <span class="lab">No battery at all<br><span style="color:var(--muted)">today</span></span>
+      <span class="track"><span class="fill" style="width:66.7%"></span></span>
+      <span class="val">44 min</span>
+    </div>
+    <div class="bar">
+      <span class="lab">Shared battery,<br><span style="color:var(--muted)">greedy dispatch</span></span>
+      <span class="track"><span class="fill" style="width:47%"></span></span>
+      <span class="val">31 min</span>
+    </div>
+    <div class="bar">
+      <span class="lab">Shared battery,<br><span style="color:var(--muted)">operator serves who pays</span></span>
+      <span class="track"><span class="fill bad" style="width:100%"></span></span>
+      <span class="val">66 min</span>
+    </div>
+    <div class="bar">
+      <span class="lab">Shared battery,<br><span style="color:var(--muted)">fairness ledger</span></span>
+      <span class="track"><span class="fill good" style="width:12.1%"></span></span>
+      <span class="val">8 min</span>
+    </div>
+  </div>
+  <p class="chart-note">Same battery in all three lower bars. Same solar. Same demand. The <em>only</em> difference is the dispatch rule. The richest household in that third bar sits at <strong>0 minutes</strong> of dark while the poorest sits at 66.</p>
+
+  <div class="warn">
+    <strong>Lead with the third bar, not the fourth.</strong> The instinct is to open with the fix. Don't. The audience has to feel the trap first, or the fix sounds like an incremental improvement instead of a rescue. The third bar is the only slide most judges will remember.
+  </div>
+</section>
+
+<section>
+  <span class="num">03</span>
+  <h2>The story</h2>
+  <p>Five scenes. Read it aloud once before you edit it — it is written to be spoken, not scanned.</p>
+
+  <div class="scene">
+    <span class="when">Scene 1 · 21:10, a Tuesday</span>
+    <h3>The cut</h3>
+    <p><span class="guess">Sunita Kamble</span> has four LED bulbs, one ceiling fan, a phone on charge and a share of the neighbour's fridge. Three hundred and seventy watts. That is the entire electrical life of the house.</p>
+    <p>Her daughter <span class="guess">Rutuja</span> is in class 9 and does her maths after the cooking is done, which means after nine. At 21:10 the fan stops and the room goes orange, then black. The phone screen becomes the light source. It lasts about forty-four minutes.</p>
+    <p>It is not a blackout. Nothing is broken. This is Tuesday.</p>
+    <p class="why" style="font-family:'IBM Plex Mono',monospace;font-size:12px;color:var(--muted);border-left:2px solid var(--line-strong);padding-left:12px">Rutuja's homework is here as texture — it is what the hour looks like. It is <strong>not</strong> a claim that the system improves study outcomes. The best available evidence (Science Advances 2017 RCT, §04) found no such effect. Never let this paragraph drift into a promise.</p>
+  </div>
+
+  <div class="scene">
+    <span class="when">Scene 2 · what they do about it now</span>
+    <h3>The battery that dies every three years</h3>
+    <p><span class="guess">Prashant Deshmukh</span>, four doors down, has an inverter and a 150 Ah tubular battery. It cost <span class="guess">₹18,000</span>. In this heat it lasts <span class="guess">three and a half years</span> and then it dies without warning, usually in May. Honestly amortised that is about <span class="guess">₹430 a month</span> — but nobody amortises it. It arrives as one bad afternoon every few years.</p>
+    <p>Sunita does not have an inverter. She has a ₹250 rechargeable LED lamp that holds two hours and survives one monsoon.</p>
+    <p><strong>This is the important part: the village is already buying backup power.</strong> Badly, individually, and at a worse price than it would pay collectively. The money already exists.</p>
+  </div>
+
+  <div class="scene">
+    <span class="when">Scene 3 · the obvious fix, and the trap inside it</span>
+    <h3>Six months after the battery arrives</h3>
+    <p>Say the village gets what everyone wants: rooftop solar and one shared 20 kWh battery on the feeder. There is a ribbon. There is a photograph with the MLA.</p>
+    <p>Six months later Sunita is in the dark <strong>sixty-six minutes</strong> a night. Before the battery it was forty-four. Deshmukh is in the dark <strong>zero</strong>.</p>
+    <p>Nobody stole anything. There is no villain in this scene. The battery was operated to earn back its cost, so it served the meters that consume the most. Sunita uses 1.6 kWh a day. Deshmukh uses 7.5. <strong>Any system that optimises revenue arrives at exactly this answer</strong>, and it arrives there honestly.</p>
+    <p>That is the failure we are here to prevent. It is not hypothetical — it is what our simulation does the moment we stop constraining it.</p>
+  </div>
+
+  <div class="scene">
+    <span class="when">Scene 4 · the rule</span>
+    <h3>Written before the cut, not during it</h3>
+    <p>Every household holds a sub-account in the pack — a balance, like a bank passbook, except denominated in kilowatt-hours.</p>
+    <p>And one rule sits above the optimiser: <strong>every household is guaranteed 95% of its critical load, every single day.</strong> Critical means lights, fan, phone, fridge. Not the pump. Not the geyser.</p>
+    <p>When the village is short, the system does not ask who pays most. It asks whose lights are about to go below the floor, and it takes from somebody's <em>flexible</em> load to keep them on.</p>
+  </div>
+
+  <div class="scene">
+    <span class="when">Scene 5 · what it costs</span>
+    <h3>Deshmukh's borewell waits</h3>
+    <p>Under the rule, Deshmukh's flexible load falls from 74% served to 66%. His pump runs later. His geyser heats at a different hour. His <em>critical</em> service goes from 100% to 96% — about <strong>eight minutes</strong> of dark an evening, where before he had none.</p>
+    <p>Sunita goes from sixty-six minutes to eight.</p>
+    <p>And the total electricity delivered to the village is <strong>identical</strong>. Six hundred and fourteen point three kilowatt-hours, either way, to the decimal. Not one kilowatt-hour was created and not one was destroyed. The only thing that changed was the rule.</p>
+  </div>
+
+  <div class="scene">
+    <span class="when">Scene 6 · the close</span>
+    <h3>What we are actually asking for</h3>
+    <p>We are not asking anyone to fund a battery. Batteries are getting cheaper every year and this village will get one eventually, with or without us.</p>
+    <p><strong>We are asking you to fund the rule</strong> — because the battery is coming either way, and without the rule it arrives and makes Sunita's evening worse.</p>
+  </div>
+</section>
+
+<section>
+  <span class="num">04</span>
+  <h2>Real material — use this instead of inventing</h2>
+  <p>Reported, dated, citable events on MSEDCL rural feeders. Every one of these is stronger than a composite, and two of them are close enough to Pune to visit.</p>
+
+  <h3>The strategic find: MSEDCL already does priority restoration</h3>
+  <div class="ok">
+    <p style="margin:0 0 10px">After the pre-monsoon storm of 3–6 June 2026 in Nashik rural, <em>Loksatta</em> reported that domestic supply was restored first and no village left dark, with <strong>agricultural pump feeders restored last, in phases</strong> — <span class="mono" lang="mr">“सध्या केवळ शेती पंपांचा प्रलंबित वीज पुरवठा खंडित असून, तो देखील टप्प्याटप्प्याने सुरू करण्यात येत आहे”</span>.</p>
+    <p style="margin:0"><strong>This is the single most useful thing the research turned up.</strong> The distribution utility <em>already</em> prioritises load by type when supply is short. It just does it ad-hoc, by phone, at four-day resolution, with no rule anyone can inspect. We are not proposing a new principle — we are proposing to make an existing one explicit, fair, automatic, and to run it every fifteen minutes instead of once a disaster.</p>
+  </div>
+  <p>Say that on stage. It converts the fairness ledger from “a nice idea students had” into “the formalisation of what your own field crews already do.” It is very hard for a Schneider judge or a DISCOM engineer to argue with.<br>
+  <span class="mono" style="font-size:12px;color:var(--muted)">Loksatta, 9 Jun 2026 · cross-reported in Times of India Nashik, same date</span></p>
+
+  <h3>A named village, five days dark, with a resident quote</h3>
+  <div class="scene" style="border-top:none;padding-top:0;margin-top:18px">
+    <p><strong>Velha Budruk, Velhe (Rajgad) taluka, Pune district — July 2025.</strong> A pole broke and 55 consumers were without power for <strong>five days</strong>. Roads were unmotorable, so MSEDCL workers carried an iron pole <strong>1.5 km on their shoulders</strong> across paddy bunds in the rain.</p>
+    <p>A resident, quoted: <em>“Usually, in such cases, it takes more than a week to restore the electricity.”</em></p>
+    <p class="mono" style="font-size:12px;color:var(--muted)">Free Press Journal, 28 Jul 2025 · roughly 60 km from Pune · strong candidate field site</p>
+  </div>
+  <p>That quote does work the whole deck cannot: it establishes that a week without power is <em>normal enough to be described as usual</em>. Use it early, before any chart.</p>
+
+  <h3>Scale, when you need the systemic number</h3>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Event</th><th>Damage</th><th>Outage</th></tr></thead>
+    <tbody>
+      <tr><td>Nashik rural storm<br><span class="mono" style="font-size:12px;color:var(--muted)">3–6 Jun 2026</span></td>
+          <td class="mono">154 HT + 320 LT poles down<br>24 km HT, 55.5 km LT line snapped<br>9 distribution transformer centres collapsed</td>
+          <td class="mono">4,000+ consumers<br>4–14 hours<br>Sinnar &gt;14 h twice</td></tr>
+      <tr><td>Solapur / Sina river floods<br><span class="mono" style="font-size:12px;color:var(--muted)">Sep–Oct 2025</span></td>
+          <td class="mono">new 22-pole 11 kV line, 42-pole alternative line,<br>200 m underground cable</td>
+          <td class="mono">95 villages<br>88 restored in ~10 days<br>ag pumps still pending</td></tr>
+      <tr><td>Raigad floods<br><span class="mono" style="font-size:12px;color:var(--muted)">Jul 2026</span></td>
+          <td class="mono">22 kV poles collapsed; crews reached the<br>fault by boat, waist-deep</td>
+          <td class="mono">9,500 consumers<br>4 days</td></tr>
+      <tr><td>Pune / Mulshi floods<br><span class="mono" style="font-size:12px;color:var(--muted)">25 Jul 2024</span></td>
+          <td class="mono">30–40 poles uprooted in Mulshi taluka;<br>699 distribution units shut preemptively</td>
+          <td class="mono">84,600 consumers total<br>10–12 villages in Mulshi</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="warn">
+    <strong>Read the limit of this evidence before you quote it.</strong> These are <em>storm</em> outages — days long, infrastructure destroyed. Our system does not fix them; no battery reconnects a snapped 11 kV line. Feeder Flex addresses the <em>ordinary evening deficit</em>, the 44 minutes on a Tuesday when nothing is broken. Use the storm material to establish that rural supply is fragile and that priority restoration already happens — then be explicit that you are solving the everyday problem, not the disaster. A judge who catches you conflating the two will discount everything else you said.
+  </div>
+
+  <h3>One more real quote, for the "maintenance won't fix it" beat</h3>
+  <p>On MSEDCL's annual pre-monsoon maintenance drive (tree trimming, pole replacement, transformer oil filtration — scheduled Wednesdays, completed before noon), a Nashik resident told the <em>Times of India</em>: <em>“No matter what they do now, after the first showers, the power supply is likely to go out for long hours.”</em> MSEDCL's own counter is honest — outdoor infrastructure stays vulnerable regardless; maintenance only speeds restoration.<br>
+  <span class="mono" style="font-size:12px;color:var(--muted)">Times of India Nashik, 14 Apr 2026</span></p>
+  <p>That exchange is the argument for storage in two sentences, spoken by the two parties who actually live it, and neither of them is you.</p>
+
+  <h3>The bill — and a flaw we found in our own pricing</h3>
+  <p>MSEDCL LT-I(B) residential, FY2025-26: <strong>₹130/month fixed</strong>, then ₹5.74/unit for the first 100 units, ₹12.57 for the next 200, ₹16.85, then ₹19.15. Run our four households through that and the monthly bills come out roughly:</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th></th><th>Units/mo</th><th>Bill</th><th>A flat ₹322 fee is…</th><th>Consumption-tiered fee</th></tr></thead>
+    <tbody>
+      <tr><td>Sunita (poorest)</td><td class="mono">48</td><td class="mono">₹470</td><td class="mono" style="color:var(--risk)">68% of her bill</td><td class="mono">₹155 — 33%</td></tr>
+      <tr><td>T2</td><td class="mono">78</td><td class="mono">₹670</td><td class="mono">48%</td><td class="mono">₹252 — 38%</td></tr>
+      <tr><td>T3</td><td class="mono">120</td><td class="mono">₹1,108</td><td class="mono">29%</td><td class="mono">₹387 — 35%</td></tr>
+      <tr><td>Prashant (upper)</td><td class="mono">225</td><td class="mono">₹2,639</td><td class="mono" style="color:var(--good)">12% of his bill</td><td class="mono">₹726 — 28%</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <div class="warn">
+    <strong>We built a scrupulously fair dispatch rule and then put a regressive price on top of it.</strong> A flat ₹322/month is more than two-thirds of Sunita's electricity bill and one-eighth of Prashant's. Nobody noticed until the real tariff went into the spreadsheet. It is exactly the kind of thing a judge finds in ninety seconds.
+  </div>
+  <p><strong>The fix needs no new argument.</strong> Charge <strong>₹3.23 per unit consumed</strong> instead of a flat fee. It raises the identical ₹48,300 a month across 150 households, puts every tier between 28% and 38% of bill — and it <em>mirrors the structure the state already uses</em>. MSEDCL's own tariff runs ₹5.74 to ₹19.15 across slabs. We are not introducing cross-subsidy to Maharashtra's electricity pricing. It is already there. We are extending it one layer down, to the battery.</p>
+  <p>That is a good thing to be able to say, and it only exists because the pricing was checked against the primary MERC order instead of a round number.</p>
+  <div class="ok">
+    <strong>And the half that does not close.</strong> Even at ₹155/month, Sunita has no existing backup spend to displace — for her this is new money, on top of a ₹470 bill. Tiering narrows the affordability gap. It does not close it. Say both halves, in that order, without being asked.
+  </div>
+
+  <h3>Evidence for harm — what you may claim, and what you may not</h3>
+  <p>Four citations survive scrutiny. One of them cuts against us, and it goes in the deck anyway.</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Claim you can make</th><th>Source</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Maharashtra-specific, peer-reviewed, quantified.</strong> An average <strong>8.5 power interruptions a month</strong> is associated with a <strong>2.08% lower likelihood of giving birth in a facility</strong> — roughly an <strong>18% increase in home births</strong>. Both outage frequency and duration reduce the odds of a skilled birth attendant.</td>
+        <td class="mono">BMJ Global Health, 2019 — “Effect of power outages on the use of maternal health services: evidence from Maharashtra, India.” DHS 2015-16 + state outage data. doi:10.1136/bmjgh-2018-001372</td></tr>
+      <tr><td><strong>Reliability is the product, not connection.</strong> Access <em>plus</em> reliable supply is associated with a <strong>17% income increase</strong>; access alone, <strong>9.6%</strong>.</td>
+        <td class="mono">World Bank Policy Research WP 7889, 2016. doi:10.1596/1813-9450-7889</td></tr>
+      <tr><td><strong>Gendered burden of poor access.</strong> Low-access districts show higher premature adult mortality in women (2.09, CI 1.43–2.74) than men (0.99); 21.3% of premature adult female deaths in those districts attributable to low access, vs 7.9% for men.</td>
+        <td class="mono">PLoS ONE, 2024. doi:10.1371/journal.pone.0297463 — <em>about access, not evening outages; district-level correlation, not household causation. State that caveat if you use it.</em></td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <div class="warn">
+    <strong>The result that cuts against us — put it on a slide.</strong> A randomised controlled trial of 1,281 rural Indian households receiving off-grid solar microgrids found electrification rose 29–36 pp and kerosene spend fell ₹47–49/month, but <strong>no systematic evidence of any change in study time, work time, savings, or business creation</strong>.<br>
+    <span class="mono" style="font-size:12px">Aklin, Bayer, Harish &amp; Urpelainen — <em>Science Advances</em>, 2017. doi:10.1126/sciadv.1602153</span>
+    <p style="margin:10px 0 0"><strong>So: do not claim your system improves exam results, incomes, or businesses.</strong> The best available evidence says small electricity interventions do not reliably produce those outcomes. Rutuja doing homework belongs in the story as <em>lived texture</em> — it is what an evening cut looks like — never as a promised outcome. Claim what you can measure: minutes of light, and who gets them.</p>
+  </div>
+
+  <h3>Four things you must NOT say</h3>
+  <ul>
+    <li><strong>Do not link Maharashtra heat deaths to power cuts.</strong> Heatwave mortality is well covered in the press; <em>no source anywhere connects it to outages specifically</em>. The chain is intuitive and undocumented. If you use it at all, label it as your hypothesis.</li>
+    <li><strong>Do not claim outages endanger women's safety.</strong> No India-specific study was found. The PLoS mortality finding is about access, and is not the same claim.</li>
+    <li><strong>Do not claim study hours are lost.</strong> See the RCT above. (There is real reporting that ~70% of Osmanabad/Dharashiv ZP <em>schools</em> lost their electricity connection after a 2012 tariff reclassification — <em>People's Archive of Rural India</em>, 2019 — but that is about school connections, not household evenings. Different claim.)</li>
+    <li><strong>Do not say “first in India.”</strong> Say <em>“no precedent identified in our research.”</em> No Indian shared or virtual battery-entitlement scheme was found, but absence of evidence from one research pass is not evidence of absence, and a judge who knows one will end your credibility with a single sentence.</li>
+  </ul>
+
+  <h3>Prior art — know it before a judge names it</h3>
+  <ul>
+    <li><strong>Mukhyamantri Saur Krushi Vahini Yojana (MSKVY 2.0)</strong> — 7,000 MW target, aiming to solarise <strong>30% of Maharashtra's agricultural feeders</strong>. Avaada alone is executing ~1,132 MW; in Yavatmal, 11 plants / 33 MW / ~14,900 farmers across 167 villages. <span class="mono" style="font-size:12px">pv-magazine India, Sep 2025</span><br>This is feeder-level solar at enormous scale, already happening. <strong>Position Feeder Flex as the layer MSKVY does not have</strong> — generation without storage or a dispatch rule still leaves the evening deficit untouched, because the deficit is at 21:00 when solar is zero. That is your own verified control-run finding, and it applies directly to the state's flagship programme.</li>
+    <li><strong>PM Surya Ghar, Maharashtra</strong> — MERC cleared a rooftop solar plan for <strong>211,206 low-income households</strong> consuming under 100 units/month, via a utility-led aggregation model run by MSEDCL. <span class="mono" style="font-size:12px">Mercom India, 20 Aug 2026</span><br>Under-100-units is <em>exactly</em> our poorest tier (48 units). Aggregation by the utility is <em>exactly</em> our delivery channel. This is the most useful single fact in the research — cite it as the policy vehicle that already exists for what we are proposing.</li>
+    <li><strong>Chopan village, Melghat, Amravati</strong> — MEDA solar micro-grid with lithium-ion storage, ~163 households, technical partner WISE. Grid-isolated by ~20 km of reserve forest. <span class="mono" style="font-size:12px">wisein.org, date unverified</span><br>The closest Maharashtra precedent, and genuinely different: off-grid island supply, not a shared entitlement on an existing 11 kV feeder. Name it yourself before someone else does.</li>
+  </ul>
+</section>
+
+<section>
+  <span class="num">05</span>
+  <h2>The honest caveat — say it on stage</h2>
+  <div class="ok">
+    <p style="margin:0 0 10px"><strong>Under our rule, Sunita's power goes out three times as often.</strong> Twenty-one short interruptions a week instead of seven long ones — even though her total time in the dark drops by 70% (1,785 minutes a week to 540).</p>
+    <p style="margin:0"><strong>We do not know whether she would prefer that.</strong> Nobody has asked her. It is the first question we ask when we go to the village, and we will report the answer whether or not it suits us.</p>
+  </div>
+  <p>Volunteering this costs you thirty seconds and buys you the room. A team that names the weakness in its own result reads as credible; a team that waits to be caught does not. It also pre-empts the sharpest question a grid engineer on the panel will ask, and lets you answer it on your terms instead of theirs.</p>
+  <p>Same discipline applies to the two other soft spots — <strong>the economics need roughly 65–70% grant capital</strong>, and <strong>the load profiles are simulated, not metered.</strong> Both are in the plan document. Neither should be discovered by a judge.</p>
+</section>
+
+<section>
+  <span class="num">06</span>
+  <h2>The three-minute pitch</h2>
+  <p>Roughly 450 words at a deliberate 150 words per minute. Timings are cumulative. Say the numbers slowly — they are the argument, and rushed numbers sound like filler.</p>
+
+  <div class="script">
+    <div class="line"><span class="t">0:00</span><span class="say">In a village outside <span class="guess">Yavatmal</span>, a woman called <span class="guess">Sunita</span> spends <em>forty-four minutes</em> of every evening in the dark. Her whole house draws three hundred and seventy watts. Four bulbs, a fan, and a phone.
+      <span class="dir">Beat. Don't fill it.</span></span></div>
+
+    <div class="line"><span class="t">0:20</span><span class="say">Four doors away, <span class="guess">Prashant</span> has an inverter and a battery. Eighteen thousand rupees. It dies every three and a half years. Amortised, he is already paying <em>four hundred and thirty rupees a month</em> for backup power — he just doesn't think of it that way.</span></div>
+
+    <div class="line"><span class="t">0:42</span><span class="say">So the village is already buying reliability. Individually, and badly. That money exists.</span></div>
+
+    <div class="line"><span class="t">0:52</span><span class="say">Now give the village what everyone says it needs. Rooftop solar. One shared battery on the feeder. There's a ribbon, there's a photo.
+      <span class="dir">Slide: the ribbon. Then hold.</span></span></div>
+
+    <div class="line"><span class="t">1:05</span><span class="say">Six months later, Sunita is in the dark <em>sixty-six minutes</em> a night. She was at forty-four. The battery made her worse off. Prashant is at zero.
+      <span class="dir">Slide: the third bar. Say nothing for two seconds.</span></span></div>
+
+    <div class="line"><span class="t">1:22</span><span class="say">Nobody stole anything. The battery was run to earn back its cost, so it served the biggest meters. Sunita uses 1.6 units a day. Prashant uses 7.5. <em>Any</em> system that optimises revenue lands exactly here — and lands there honestly.</span></div>
+
+    <div class="line"><span class="t">1:42</span><span class="say">That is our simulation with the fairness rule switched off. It is not a warning about someone else's design. It is what ours does the moment we stop constraining it.</span></div>
+
+    <div class="line"><span class="t">1:55</span><span class="say">So we constrain it. Every household holds a sub-account in the pack — a passbook, in kilowatt-hours. And one rule sits above the optimiser: <em>every household is guaranteed ninety-five per cent of its critical load, every day.</em> Lights, fan, phone, fridge. Not the pump.</span></div>
+
+    <div class="line"><span class="t">2:18</span><span class="say">Prashant's borewell waits. His flexible load drops eight points. His lights lose <em>eight minutes.</em> Sunita goes from sixty-six minutes to eight.
+      <span class="dir">Slide: fourth bar appears beside the third.</span></span></div>
+
+    <div class="line"><span class="t">2:33</span><span class="say">And the total electricity delivered to the village is <em>identical.</em> Six hundred and fourteen point three units, either way. We did not create a single kilowatt-hour. We changed a rule.</span></div>
+
+    <div class="line"><span class="t">2:48</span><span class="say">One thing we won't hide: under our rule her power cuts out three times as often, in shorter bursts. Total dark time falls seventy per cent, but the interruptions triple. We don't yet know if she'd take that trade. That's the first thing we're going to the village to ask.</span></div>
+
+    <div class="line"><span class="t">3:05</span><span class="say">We're not asking you to fund a battery. Batteries are coming to this village anyway. <em>We're asking you to fund the rule</em> — because without it, the battery arrives and makes her evening worse.
+      <span class="dir">Stop. Do not add a thank-you sentence.</span></span></div>
+  </div>
+</section>
+
+<section>
+  <span class="num">07</span>
+  <h2>Slide outline</h2>
+  <p>Eleven slides. One idea each, no bullets on the emotional ones. The chart slides carry the credibility; the story slides carry the room.</p>
+
+  <div class="slide"><span class="n">01</span><div>
+    <h4>Title</h4>
+    <p class="onscreen">FEEDER FLEX — the rule that decides who gets the light.<br>Team name, four names, institution. Nothing else.</p></div></div>
+
+  <div class="slide"><span class="n">02</span><div>
+    <h4>Sunita's evening</h4>
+    <p>One photograph if you have one after the field visit; otherwise a plain slide with one number.</p>
+    <p class="onscreen">44 MINUTES<br>the dark, every evening. 370 W is the whole house.</p></div></div>
+
+  <div class="slide"><span class="n">03</span><div>
+    <h4>The village already pays for backup</h4>
+    <p class="onscreen">₹18,000 inverter + battery · dies every 3.5 yrs · ≈ ₹430/month<br>Sunita: a ₹250 lamp, 2 hours, one monsoon.</p></div></div>
+
+  <div class="slide"><span class="n">04</span><div>
+    <h4>So we build the obvious thing</h4>
+    <p>The ribbon-cutting slide. Play it straight — no irony in the design, the next slide does the work.</p>
+    <p class="onscreen">150 households · 60 kWp solar · one 20 kWh shared pack</p></div></div>
+
+  <div class="slide"><span class="n">05</span><div>
+    <h4>The trap</h4>
+    <p><strong>The slide of the deck.</strong> Two bars only — 44 and 66 — with the richest household's 0 underneath. Build the 66 bar on click so it visibly overshoots the 44.</p>
+    <p class="onscreen">POOREST HOUSEHOLD: 44 min → 66 min<br>RICHEST HOUSEHOLD: 44 min → 0 min</p></div></div>
+
+  <div class="slide"><span class="n">06</span><div>
+    <h4>Why — and there's no villain</h4>
+    <p class="onscreen">1.6 kWh/day vs 7.5 kWh/day.<br>Any revenue-optimal dispatch serves the larger meter.<br>This is our own model with the rule switched off.</p></div></div>
+
+  <div class="slide"><span class="n">07</span><div>
+    <h4>The rule</h4>
+    <p class="onscreen">A sub-account per household — a passbook in kWh.<br>A hard floor: 95% of CRITICAL load, every household, every day.<br>Lights · fan · phone · fridge — not the pump, not the geyser.</p></div></div>
+
+  <div class="slide"><span class="n">08</span><div>
+    <h4>What it costs, and what it doesn't</h4>
+    <p>The full four-bar chart from §02, plus the equity table.</p>
+    <p class="onscreen">Poorest 66 → 8 min · Richest 0 → 8 min<br>Richest flexible load 74% → 66%<br>TOTAL ENERGY DELIVERED: 614.3 kWh → 614.3 kWh</p></div></div>
+
+  <div class="slide"><span class="n">09</span><div>
+    <h4>It runs on a ₹4,000 computer</h4>
+    <p>The engineering credibility slide. Keep it to four numbers.</p>
+    <p class="onscreen">0.34 s per solve · 12-hour weather forecast is enough<br>Pure LP, no integer variables · 19.1% technical loss reduction (IEEE 33-bus)</p></div></div>
+
+  <div class="slide"><span class="n">10</span><div>
+    <h4>What we're not hiding</h4>
+    <p>Three lines, no softening language.</p>
+    <p class="onscreen">Interruptions triple (7 → 21/week) though total dark time falls 70%.<br>Economics need ~65–70% grant capital.<br>Load profiles are simulated, not yet metered.<br>Existing backup spend (₹385–450/mth) is assumed, not yet measured.<br>The best RCT evidence finds no study-time or income effect. We claim minutes of light.</p></div></div>
+
+  <div class="slide"><span class="n">11</span><div>
+    <h4>The ask</h4>
+    <p class="onscreen">The battery is coming to this village either way.<br>Fund the rule.</p></div></div>
+</section>
+
+<section>
+  <span class="num">08</span>
+  <h2>Field interview — questions, and my best current answers</h2>
+  <p>Ask these in the village. The answers below are <strong>desk inference from published survey data, not fact</strong> — they exist so you have a prior to be surprised by. Every one of them should be overwritten with something a person actually told you. Where a real answer differs from the guess, <em>that difference is the most valuable content in your submission.</em></p>
+
+  <h3>A · The trade-off no desk can answer</h3>
+
+  <div class="q">
+    <p class="ask">1. Would you rather have one cut of forty-five minutes, or three cuts of fifteen minutes each?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">most will say the single long cut</span> — because a cut you can predict is a cut you can plan a meal and a study hour around, and because repeated restarts are hard on a fridge and a pump motor. Expect the opposite answer from anyone charging a phone or running a sewing machine.</p>
+    <p class="why">Why it matters: our rule cuts total dark time 70% but triples interruption count (7 → 21 a week). If the village prefers long-and-predictable, we must add a minimum-run-time constraint to the dispatcher — a real code change, and a genuinely better project for having asked.</p>
+  </div>
+
+  <div class="q">
+    <p class="ask">2. The power went at nine last night. Walk me through the next hour — what did each person in the house do?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">cooking finishes by phone torch; homework stops or moves outdoors; the fan is what is actually missed, not the light</span>. In Vidarbha summer the fan is a health question, not a comfort one.</p>
+    <p class="why">Why it matters: this is the paragraph that opens the pitch. It cannot be invented. Record it verbatim, with permission.</p>
+  </div>
+
+  <div class="q">
+    <p class="ask">3. If you could keep exactly one thing on during a cut, what is it?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">the fan in summer, the light in exam season, the phone always</span>.</p>
+    <p class="why">Why it matters: it validates or breaks the critical/flexible split the whole model rests on.</p>
+  </div>
+
+  <h3>B · What the household already spends</h3>
+
+  <div class="q">
+    <p class="ask">4. Do you have an inverter? What did it cost, when did you last replace the battery, and what did that cost?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">₹15,000–22,000 for inverter plus a 150 Ah tubular battery; replacement every 3–4.5 years; ≈ ₹385–450/month amortised</span>. Ask to see the battery — the date sticker is on the case.</p>
+    <p class="why">Why it matters: this single number is the entire commercial case. The subscription is only attractive if it is genuinely below what they already pay.</p>
+    <div class="warn" style="margin:12px 0 0">
+      <strong>This is the most important question on the list, and the worst-sourced number in the project.</strong> The ₹385–450/month figure comes from market convention — 850–1100 VA inverter, 100–150 Ah tubular battery, 3–5 year manufacturer life shortened by heat. <strong>None of it survived verification.</strong> No Maharashtra ownership rate, no Maharashtra-specific battery-life study, no confirmed 2025-26 street price. The entire commercial argument — “cheaper than what you already pay” — currently rests on an assumption.<br><br>
+      Two fixes, both cheap: <strong>(a)</strong> photograph three real batteries with their date stickers and get three real purchase prices in the village; <strong>(b)</strong> check live prices on IndiaMART and Amazon.in yourself, today, and cite the date. Do (b) before the visit so you have a prior; do (a) to make it a fact.
+    </div>
+  </div>
+
+  <div class="q">
+    <p class="ask">5. And if you don't have an inverter — what do you use instead, and what does that cost you a month?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">a ₹200–400 rechargeable LED lamp replaced yearly, plus phone-charging at a shop</span>. Possibly nothing at all, which is its own finding.</p>
+    <p class="why">Why it matters: this is the poorest tier — the households our fairness rule exists for. If their current backup spend is near zero, then ₹322/month is <em>new</em> spend and the affordability gap in §5 of the plan is real, not theoretical. Do not flinch from this answer.</p>
+  </div>
+
+  <div class="q">
+    <p class="ask">6. Can I photograph your last electricity bill?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">₹200–500/month for the poorest tier</span>. Get three bills across different tiers if you can.</p>
+    <p class="why">Why it matters: a real MSEDCL bill in the deck is worth more than three cited studies. It also gives us the actual tariff slab and the real all-in ₹/kWh including FAC and duty, which secondary sources keep getting wrong.</p>
+  </div>
+
+  <div class="q">
+    <p class="ask">7. If a village battery guaranteed your lights and fan every evening, what would you pay a month? At what price is it definitely too much?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">willingness-to-pay will come in below ₹322</span>, and people will anchor on their current bill rather than their current backup spend — which is exactly the framing error the pitch has to fix.</p>
+    <p class="why">Why it matters: ask the price question <em>before</em> mentioning ₹322, or you have contaminated the answer.</p>
+  </div>
+
+  <h3>C · Does the taxonomy survive contact?</h3>
+
+  <div class="q">
+    <p class="ask">8. I have been calling lights, fan, phone and fridge "essential", and pump, geyser and air-conditioning "can wait." Is that right for your house? What did I get wrong?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">the water pump will be contested</span> — if the household pumps from a borewell into an overhead tank on a schedule, an hour's delay may mean no water in the morning, which is not a flexible load in any meaningful sense.</p>
+    <p class="why">Why it matters: our cross-subsidy is financed almost entirely out of flexible load. If the pump is not really flexible, the rule gets more expensive and we must say so.</p>
+  </div>
+
+  <div class="q">
+    <p class="ask">9. Does anyone here earn money from something that needs power — tailoring, a mill, a shop fridge, chilling milk?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">yes, in perhaps a fifth of households</span>, and it will be invisible in any load survey because it runs on the domestic connection.</p>
+    <p class="why">Why it matters: a home enterprise is a third load class we do not currently model — not critical (nobody is unsafe) but not flexible either (the income is time-bound). It may deserve its own tier.</p>
+  </div>
+
+  <h3>D · Governance — the questions that decide whether this is real</h3>
+
+  <div class="q">
+    <p class="ask">10. If the village had one battery and it could not serve everyone, who should decide who gets it?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">the gram panchayat by default, and a strong preference for a written rule over a person's discretion</span> — precisely because discretion is assumed to follow influence.</p>
+    <p class="why">Why it matters: this is the legitimacy argument for the whole design. "A rule written down before the cut, not decided during it" is our answer, and it lands far harder if a resident said it first.</p>
+  </div>
+
+  <div class="q">
+    <p class="ask">11. Would you accept a rule that keeps your neighbour's light on while your water pump waits forty minutes?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">yes in the abstract, less so in specifics</span>, and the answer will depend heavily on who the neighbour is. Ask it of a better-off household — they are the ones who pay for the cross-subsidy.</p>
+    <p class="why">Why it matters: if the answer is no, the technical result stands and the deployment does not. Better to learn that in September.</p>
+  </div>
+
+  <div class="q">
+    <p class="ask">12. Has anything been installed here before that stopped working? What was it, what happened, and who was supposed to look after it?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">yes — a solar street light, a hand pump, a water filter, an RO plant</span>. The failure will be maintenance and ownership, not hardware.</p>
+    <p class="why">Why it matters: <strong>this is the most important question on the list.</strong> It is the graveyard every rural energy project walks into. A slide that says "here is what failed in this exact village and here is why our ownership model is different" beats any technical result we have.</p>
+  </div>
+
+  <h3>E · Physical facts the model needs</h3>
+
+  <div class="q">
+    <p class="ask">13. Where is the distribution transformer, and how many houses sit on it? Photograph the rating plate.</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">a 63 or 100 kVA pole-mounted DT serving 40–80 households</span>, which would mean our 150-household feeder spans two or three transformers, not one.</p>
+    <p class="why">Why it matters: it decides whether the battery is one central pack or several, and it changes the voltage-drop result from the IEEE 33-bus study.</p>
+  </div>
+
+  <div class="q">
+    <p class="ask">14. Is there any rooftop solar here already? Whose, how big, and does it feed back?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">little to none on domestic roofs; possibly a solar agricultural feeder nearby under Mukhyamantri Saur Krushi Vahini</span>.</p>
+    <p class="why">Why it matters: our 60 kWp assumption needs a home. If no roof is willing, the generation has to be ground-mounted and the land question becomes a project risk.</p>
+  </div>
+
+  <div class="q">
+    <p class="ask">15. Is there a place a battery cabinet could live — secure, shaded, not flooding in monsoon, with someone willing to be responsible for it?</p>
+    <p class="ans"><strong>Guess:</strong> <span class="guess">the panchayat building or a school</span>, and the fourth clause is the hard one.</p>
+    <p class="why">Why it matters: "who holds the key" is a governance question disguised as a siting question.</p>
+  </div>
+
+  <div class="warn">
+    <strong>Ethics, and it is not optional.</strong> Explain who you are and that this is a student project with no funding attached — do not let anyone believe a battery is coming. Ask before recording or photographing. Do not photograph the inside of a house or a child without the parent present and agreeing. Use real names in your notes; use first names or initials on stage unless someone explicitly agrees to be named. Do not put a poverty figure next to a photograph of a person who did not consent to being an example of it.
+  </div>
+</section>
+
+<section>
+  <span class="num">09</span>
+  <h2>Language discipline</h2>
+  <p>Every term on the left is banned from the spoken pitch. Use the right-hand column. Keep the left column in the written submission where a grid engineer is reading, and in the appendix.</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Do not say</th><th>Say</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">Energy Not Served / ENS</td><td>electricity people asked for and didn't get</td></tr>
+      <tr><td class="mono">Value of Lost Load / VoLL</td><td>what an hour without power costs you</td></tr>
+      <tr><td class="mono">SAIDI</td><td>total minutes in the dark</td></tr>
+      <tr><td class="mono">SAIFI</td><td>how many times it goes out</td></tr>
+      <tr><td class="mono">linear program / LP</td><td>the maths that decides, every fifteen minutes, who gets power</td></tr>
+      <tr><td class="mono">rolling horizon / MPC</td><td>it re-decides every six hours using tomorrow's weather</td></tr>
+      <tr><td class="mono">state of charge</td><td>how full the battery is</td></tr>
+      <tr><td class="mono">virtual SoC sub-account</td><td>your share of the village battery — a passbook, in units</td></tr>
+      <tr><td class="mono">feeder</td><td>the one wire that serves the whole neighbourhood</td></tr>
+      <tr><td class="mono">critical vs flexible load</td><td>lights and fan, versus pump and geyser</td></tr>
+      <tr><td class="mono">curtailment</td><td>switching something off on purpose</td></tr>
+      <tr><td class="mono">cross-subsidy ledger</td><td>the rule that says the pump waits so the lights don't</td></tr>
+      <tr><td class="mono">per-unit voltage / 0.85 pu</td><td>how far the voltage has sagged — at 0.85 a fan runs slow and a fridge motor overheats</td></tr>
+      <tr><td class="mono">technical losses</td><td>power that turns into heat in the wire before it reaches anyone</td></tr>
+      <tr><td class="mono">equity gap of 31.7 pp</td><td>fifty-eight minutes of light a night</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p style="margin-top:16px">The last row is the whole principle. <strong>Percentage points are not a unit anyone feels.</strong> Minutes are. Rupees are. Convert every headline number into one of those two before it goes on a slide, and keep the percentage in the caption underneath for the engineer on the panel.</p>
+</section>
+
+<section>
+  <span class="num">10</span>
+  <h2>What to change after the village visit</h2>
+  <ol>
+    <li><strong>Replace every dotted-underlined phrase in §03 and §06</strong> with a reported fact. If a guess turns out right, say so and cite the person — it is stronger, not weaker, for having been checked.</li>
+    <li><strong>Re-record the opening scene from your notes.</strong> The version here is a scaffold with the right shape. It is not the version you should say.</li>
+    <li><strong>If Q1 comes back "long cuts preferred", add a minimum-run-time constraint</strong> to the dispatcher and re-run <code>run_week.py</code>. Report both. The fact that field evidence changed the model is itself a slide.</li>
+    <li><strong>If Q8 says the pump is not flexible</strong>, move it to critical for that tier, re-run, and report the higher cost of the guarantee honestly.</li>
+    <li><strong>If Q9 finds home enterprises</strong>, consider a fifth load class and say in the submission that you found it in the field rather than assuming it.</li>
+    <li><strong>Put the answer to Q12 on a slide.</strong> Whatever it is.</li>
+    <li><strong>Photograph one real MSEDCL bill</strong> and one battery date-sticker. Two images, both worth more than a citation.</li>
+  </ol>
+  <h3>Where to go</h3>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Site</th><th>Case for</th><th>Case against</th></tr></thead>
+    <tbody>
+      <tr><td><strong>Velhe (Rajgad) taluka<br>Pune district</strong><br><span class="mono" style="font-size:12px">~60 km</span></td>
+        <td>Reported 5-day outage for 55 consumers, Jul 2025, with a usable resident quote. <strong>Reachable in a morning</strong> — no other candidate comes close on logistics, and you can go twice.</td>
+        <td>A second research pass could not independently corroborate it. One dramatic incident may read as bad luck rather than a systemic pattern. <strong>Confirm the FPJ report and look for a second event before anchoring the pitch on it.</strong></td></tr>
+      <tr><td><strong>Beed district</strong><br>Marathwada<br><span class="mono" style="font-size:12px">~250–270 km, 5 h</span></td>
+        <td><strong>MSEDCL's own weekly outage portal puts Beed Division highest in the entire statewide dataset</strong> — 0:47 hrs/day in one week of Apr 2025, sustained 0:24–0:28 through the month, against a 2–10 min/day baseline elsewhere. Official data, the utility's own numbers, unarguable.</td>
+        <td>No village name or feeder ID identified. No Prayas or CEEW study of Beed found. Day trip is tight.</td></tr>
+      <tr><td><strong>Melghat</strong> (Dharni / Chikhaldara)<br>Amravati district<br><span class="mono" style="font-size:12px">~570 km, 9–10 h + hill road</span></td>
+        <td>Strongest narrative by far: Chopan village never grid-connected across 20 km of reserve forest; in Revasa, June 2025, residents <strong>set fire to a substation</strong> over frequent cuts.</td>
+        <td>Effectively unreachable for a student team on a schedule. Also the site of the existing MEDA/WISE micro-grid, which complicates the novelty story.</td></tr>
+      <tr><td><strong>Nandurbar district</strong></td>
+        <td>2021 reporting documents <strong>6 pm–9 pm blackout windows</strong> — the most precisely on-point evening claim found anywhere.</td>
+        <td><strong>Disqualifying unless framed carefully:</strong> AIIB approved <strong>USD 1.1 bn</strong> in Sept 2025 for climate-resilient distribution upgrades explicitly targeting Nandurbar's substations and feeders. Usable only as “funded fix, not yet delivered.”</td></tr>
+    </tbody>
+  </table>
+  </div>
+  <p><strong>Recommendation: go to Velhe first, because you can go twice.</strong> Use Beed's official outage figure as the statewide evidence that the problem is systemic — you do not need to visit a place to cite the utility's own data about it. One visited village for the story, one official dataset for the scale. <em>Do not</em> use Yavatmal, Washim or Buldhana: they are among the lowest-outage MSEDCL divisions and farmers there are already crediting solar feeders with fixing the problem.</p>
+
+  <div class="ok">
+    <strong>The reason to do this before writing more code.</strong> The engineering result is already strong enough to reach the finale — it is verified, reproducible, and it maps to a stated judging criterion. What it cannot do on its own is make a panel care. Six hours in a village produces material that no amount of further optimisation will.
+  </div>
+</section>
+
+<footer>
+  plan/story.html · generated 24 Aug 2026 · companion to plan/feeder-flex-plan.html<br>
+  numbers from sim/human.py and sim/run_week.py · re-run before quoting<br>
+  composite details marked with a dotted underline — replace after the field visit
+</footer>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Feeder Flex — verified build plan and research record for Yuva Yodha 2026 Challenge 03 (Grid).">
+<title>Feeder Flex</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap">
+
+<style>
+:root{
+  --ground:#EFF3F7; --surface:#FFFFFF; --surface-2:#E7EDF3;
+  --ink:#141D26; --ink-2:#3D4B59; --muted:#66788A;
+  --line:#D3DCE5; --line-strong:#B4C2CF;
+  --accent:#9E6210; --accent-soft:#F4E3C8;
+  --risk:#9E2B22; --risk-soft:#F7DFDC;
+  --good:#1D6349; --good-soft:#D8EDE4;
+  --shadow:0 1px 2px rgba(20,29,38,.06),0 8px 24px -12px rgba(20,29,38,.18);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --ground:#0E151C; --surface:#161F29; --surface-2:#1E2833;
+    --ink:#E5EBF1; --ink-2:#BAC7D4; --muted:#8698A8;
+    --line:#26323E; --line-strong:#3A4956;
+    --accent:#E3A64C; --accent-soft:#2B2113;
+    --risk:#E58279; --risk-soft:#2E1A18;
+    --good:#6DC3A0; --good-soft:#132A22;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -12px rgba(0,0,0,.6);
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#0E151C; --surface:#161F29; --surface-2:#1E2833;
+  --ink:#E5EBF1; --ink-2:#BAC7D4; --muted:#8698A8;
+  --line:#26323E; --line-strong:#3A4956;
+  --accent:#E3A64C; --accent-soft:#2B2113;
+  --risk:#E58279; --risk-soft:#2E1A18;
+  --good:#6DC3A0; --good-soft:#132A22;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px -12px rgba(0,0,0,.6);
+}
+*{box-sizing:border-box;}
+body{margin:0; background:var(--ground); color:var(--ink);
+  font-family:"Source Serif 4",Georgia,serif; font-size:16.5px; line-height:1.6;
+  -webkit-font-smoothing:antialiased;}
+.wrap{max-width:1120px; margin:0 auto; padding:0 28px 88px;}
+.col{max-width:660px;}
+
+.mast{padding:56px 0 34px; border-bottom:2px solid var(--ink); margin-bottom:8px;}
+.eyebrow{font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:11.5px; font-weight:500;
+  letter-spacing:.16em; text-transform:uppercase; color:var(--accent);}
+h1{font-family:Archivo,"Helvetica Neue",sans-serif; font-weight:700;
+  font-size:clamp(36px,6vw,58px); line-height:1.02; letter-spacing:-.028em;
+  margin:12px 0 0; text-wrap:balance;}
+.dek{max-width:650px; margin:16px 0 0; font-size:19px; line-height:1.5; color:var(--ink-2); text-wrap:pretty;}
+.status{margin-top:24px; padding:14px 18px; background:var(--surface);
+  border:1px solid var(--line); border-left:3px solid var(--accent); border-radius:3px;
+  font-size:15.5px; box-shadow:var(--shadow); max-width:660px;}
+
+h2{font-family:Archivo,sans-serif; font-weight:600; font-size:clamp(24px,3.2vw,31px);
+  line-height:1.12; letter-spacing:-.02em; margin:0 0 6px; text-wrap:balance;}
+h3{font-family:Archivo,sans-serif; font-weight:600; font-size:17.5px;
+  letter-spacing:-.01em; margin:30px 0 8px; text-wrap:balance;}
+section{padding:46px 0; border-top:1px solid var(--line);}
+.sec-head{display:flex; gap:20px; align-items:baseline; margin-bottom:22px;}
+.sec-num{font-family:"IBM Plex Mono",monospace; font-size:12px; font-weight:600;
+  color:var(--muted); letter-spacing:.1em; padding-top:8px; flex:none; width:34px;}
+p{margin:0 0 14px;} .col>p:last-child{margin-bottom:0;}
+strong{font-weight:600; color:var(--ink);}
+a{color:var(--accent); text-underline-offset:2px;}
+ul,ol{margin:0 0 14px; padding-left:21px;}
+li{margin-bottom:7px;} li::marker{color:var(--muted);}
+
+.panel{background:var(--surface); border:1px solid var(--line); border-radius:4px;
+  padding:20px 22px; margin:22px 0; box-shadow:var(--shadow);}
+.panel-t{font-family:"IBM Plex Mono",monospace; font-size:11px; font-weight:600;
+  letter-spacing:.13em; text-transform:uppercase; color:var(--muted); margin-bottom:12px;}
+.scroll{overflow-x:auto; -webkit-overflow-scrolling:touch;}
+table{border-collapse:collapse; width:100%; font-size:14px;
+  font-family:"IBM Plex Mono",monospace; font-variant-numeric:tabular-nums;}
+th{text-align:left; font-weight:600; font-size:10.5px; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--muted); padding:0 13px 8px 0;
+  border-bottom:1px solid var(--line-strong); white-space:nowrap;}
+td{padding:8px 13px 8px 0; border-bottom:1px solid var(--line); vertical-align:top;}
+tr:last-child td{border-bottom:none;}
+td.num{text-align:right; padding-right:18px; white-space:nowrap;}
+
+.chip{display:inline-block; font-family:"IBM Plex Mono",monospace; font-size:10px;
+  font-weight:600; letter-spacing:.07em; text-transform:uppercase;
+  padding:2px 6px; border-radius:2px; white-space:nowrap;}
+.chip.ok{background:var(--good-soft); color:var(--good);}
+.chip.no{background:var(--risk-soft); color:var(--risk);}
+.chip.mid{background:var(--accent-soft); color:var(--accent);}
+
+.metrics{display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:1px;
+  background:var(--line); border:1px solid var(--line); border-radius:4px; overflow:hidden; margin:22px 0;}
+.metric{background:var(--surface); padding:16px 18px;}
+.metric .v{font-family:Archivo,sans-serif; font-weight:700; font-size:27px;
+  letter-spacing:-.02em; line-height:1; font-variant-numeric:tabular-nums;}
+.metric .v.good{color:var(--good);} .metric .v.acc{color:var(--accent);} .metric .v.bad{color:var(--risk);}
+.metric .k{font-family:"IBM Plex Mono",monospace; font-size:10px; letter-spacing:.07em;
+  text-transform:uppercase; color:var(--muted); margin-top:7px; line-height:1.4;}
+
+/* gap -> solution block */
+.g{display:grid; grid-template-columns:auto 1fr; gap:0 15px; align-items:start;
+  padding:16px 18px; margin:12px 0; background:var(--surface);
+  border:1px solid var(--line); border-left:3px solid var(--good); border-radius:3px;}
+.g.open{border-left-color:var(--risk);}
+.g-n{font-family:"IBM Plex Mono",monospace; font-size:11.5px; font-weight:600;
+  color:var(--good); padding-top:3px;}
+.g.open .g-n{color:var(--risk);}
+.g h4{font-family:Archivo,sans-serif; font-size:15.5px; font-weight:600; margin:0 0 5px;
+  letter-spacing:-.01em;}
+.g p{font-size:15px; margin:0 0 7px; color:var(--ink-2);}
+.g p:last-child{margin-bottom:0;}
+.sol{font-size:15px; color:var(--ink);}
+.sol b{font-family:"IBM Plex Mono",monospace; font-size:10.5px; letter-spacing:.09em;
+  text-transform:uppercase; color:var(--good); font-weight:600;}
+.g.open .sol b{color:var(--risk);}
+.src{font-family:"IBM Plex Mono",monospace; font-size:11.5px; color:var(--muted); margin-top:6px;}
+
+pre{background:var(--surface-2); border:1px solid var(--line); border-radius:3px;
+  padding:12px 14px; overflow-x:auto; margin:12px 0;
+  font-family:"IBM Plex Mono",monospace; font-size:12.5px; line-height:1.55; color:var(--ink);}
+code{font-family:"IBM Plex Mono",monospace; font-size:.87em;
+  background:var(--surface-2); padding:1.5px 5px; border-radius:2px; color:var(--ink);}
+pre code{background:none; padding:0;}
+
+.stage{display:grid; grid-template-columns:126px 1fr; gap:0 26px;
+  padding:22px 0; border-top:1px dashed var(--line-strong);}
+.stage:first-of-type{border-top:1px solid var(--ink);}
+.stage-when{font-family:"IBM Plex Mono",monospace; font-size:12px; line-height:1.5;}
+.stage-when .d{font-weight:600; color:var(--accent); display:block;}
+.stage-when .t{color:var(--muted); font-size:10.5px; letter-spacing:.06em;
+  text-transform:uppercase; display:block; margin-top:3px;}
+.stage h3{margin:0 0 7px; font-size:18px;}
+.stage ul{margin-bottom:0;}
+.stage li{font-size:15px; margin-bottom:6px; color:var(--ink-2);}
+
+.note{font-size:14px; color:var(--muted); font-style:italic; margin-top:9px;}
+hr.soft{border:none; border-top:1px solid var(--line); margin:30px 0;}
+
+@media(max-width:720px){
+  body{font-size:16px;}
+  .sec-head{flex-direction:column; gap:2px;} .sec-num{padding-top:0; width:auto;}
+  .stage{grid-template-columns:1fr; gap:10px;}
+  .stage-when{display:flex; gap:10px; align-items:baseline;}
+  .stage-when .t{margin-top:0;}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="mast">
+  <div class="eyebrow">Yuva Yodha 2026 · Challenge 03 · Grid · research record</div>
+  <h1>Feeder Flex</h1>
+  <p class="dek">A neighbourhood-scale flexibility controller for Indian distribution feeders — forecast the gap, dispatch a shared battery fairly, shed by priority, and hand the DISCOM a loss-reduction number it can bank.</p>
+  <div class="status">
+    <strong>Status as of 24 Aug 2026.</strong> Engineering is verified working. Every technical gap has a named tool and a tested install. The cross-subsidy is implemented and measured over a full week (§3). <strong>The business model still does not close on commercial terms</strong> and needs ~65–70% grant capital — that is a finding, not a defect, and §5 explains how to pitch it. Seven items remain genuinely unverified (§7); do not present them as settled. <strong>The pitch itself — human story, spoken script, slide outline and field interview — lives in <code>plan/story.html</code>.</strong> As of 24 Aug the priority is that document, not more code.
+  </div>
+</header>
+
+<!-- 01 ================================================= -->
+<section style="border-top:none;">
+  <div class="sec-head"><div class="sec-num">01</div><div class="col"><h2>The event, and what it changes</h2></div></div>
+  <div class="col">
+    <p>This is the <strong>Yuva Yodha Energy Tech Hackathon 2026</strong> — a staged five-month national competition, <em>not</em> a weekend hackathon. Any plan shaped around a 48-hour sprint aims at the wrong target.</p>
+  </div>
+  <div class="panel">
+    <div class="panel-t">Verified structure · yuvayodhatech.com</div>
+    <div class="scroll"><table>
+      <tr><th>Stage</th><th>Dates</th><th>What is judged</th></tr>
+      <tr><td>Idea submission</td><td>Aug 15 – <strong>Oct 4, 2026</strong></td><td>Write-up + architecture. No prototype required.</td></tr>
+      <tr><td>Prototype &amp; judging</td><td>Oct 11 – Nov 22, 2026</td><td>Working demo, technical depth, viability.</td></tr>
+      <tr><td>Top teams</td><td>Dec 6, 2026</td><td>—</td></tr>
+      <tr><td>Finale</td><td>Jan 2027</td><td>Top 10 present at SE India office.</td></tr>
+    </table></div>
+    <p class="note">Team ≤4, Indian students 18+. Prizes ₹20L / ₹15L / ₹10L. Judging weights are NOT published — the FAQ answer loads client-side and is empty in served HTML. Email organisers.</p>
+  </div>
+  <div class="col">
+    <p><strong>Strategy that follows:</strong> the idea round needs no code, so win it on regulatory grounding while building the engine in the background — Stage 2 is then already won when it opens.</p>
+  </div>
+</section>
+
+<!-- 02 ================================================= -->
+<section>
+  <div class="sec-head"><div class="sec-num">02</div><div class="col"><h2>The system</h2></div></div>
+  <div class="col">
+    <p>One 11 kV/415 V feeder, ~150 peri-urban households plus small shops, rooftop solar, one shared battery. Three layers, named to match Schneider's own <strong>EcoStruxure</strong> vocabulary.</p>
+    <ul>
+      <li><strong>Sense (Connected Products)</strong> — feeder-head and battery CT metering at 15 min. Must degrade gracefully to local metering only; India has no third-party smart-meter API.</li>
+      <li><strong>Decide (Edge Control)</strong> — 6h-ahead forecaster; fair-dispatch LP with <strong>per-household virtual SoC sub-accounts</strong>; four-tier VoLL priority curtailment.</li>
+      <li><strong>Show (Apps &amp; Analytics)</strong> — DISCOM view (feeder stress, voltage violations, technical-loss ledger) and resident view (vernacular phone screen + own battery balance).</li>
+    </ul>
+
+    <h3>The differentiator, and why it now carries double weight</h3>
+    <p>Most entries will build a dashboard over a forecaster. The <strong>fairness ledger</strong> answers what a dashboard cannot: when a shared community asset is scarce, who gets it, and why is that defensible to the neighbour who did not?</p>
+    <p><strong>It is also the fix for the affordability gap in §5, and it is now implemented and measured</strong> — see §3. A guaranteed minimum critical-service floor for the poorest tier, financed by other members giving up flexible load, closes a <strong>31.7 pp equity gap to 0.3 pp</strong> and costs nothing in total energy served. That converts the weakest part of the economics into the strongest design argument, and makes the asset genuinely <em>communal</em> rather than merely shared.</p>
+  </div>
+</section>
+
+<!-- 03 ================================================= -->
+<section>
+  <div class="sec-head"><div class="sec-num">03</div><div class="col"><h2>Verified engineering — measured on this machine</h2></div></div>
+
+  <div class="metrics">
+    <div class="metric"><div class="v good">0.18s</div><div class="k">Dispatch LP<br>20 archetypes × 96 steps</div></div>
+    <div class="metric"><div class="v good">19.1%</div><div class="k">Technical loss<br>reduction, IEEE 33-bus</div></div>
+    <div class="metric"><div class="v good">0/96</div><div class="k">Steps needing<br>binary variables</div></div>
+    <div class="metric"><div class="v acc">82</div><div class="k">kWh/household/month<br>RAMP output, validated</div></div>
+  </div>
+
+  <div class="col">
+    <h3>The failure that saved the project</h3>
+    <p>First formulation gave every load group a binary on/off per timestep — <strong>timed out past 600 s</strong>. Published work reports the same failure with a few hundred binaries on commercial solvers. Fix: cluster into 5–20 archetypes, model curtailment as <strong>continuous</strong>, keep per-household detail as display-layer disaggregation only.</p>
+    <p><strong>Binaries proved unnecessary entirely.</strong> Round-trip efficiency makes simultaneous charge+discharge unprofitable, so the LP never does it — verified 0 of 96 timesteps, identical objective to the MILP, 5× faster. Pure LP, exactly optimal.</p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-t">Solve times — HiGHS, 96 × 15-min steps · reproduce with bench/bench_v3.py</div>
+    <div class="scroll"><table>
+      <tr><th>Archetypes</th><th>Binaries</th><th>Vars</th><th class="num">Solve</th><th>Status</th></tr>
+      <tr><td>4</td><td>yes</td><td>1,920</td><td class="num">0.16 s</td><td><span class="chip ok">optimal</span></td></tr>
+      <tr><td>8</td><td>yes</td><td>3,456</td><td class="num">0.21 s</td><td><span class="chip ok">optimal</span></td></tr>
+      <tr><td>20</td><td>yes</td><td>8,064</td><td class="num">0.89 s</td><td><span class="chip ok">optimal</span></td></tr>
+      <tr><td>20</td><td><strong>no</strong></td><td>7,968</td><td class="num"><strong>0.18 s</strong></td><td><span class="chip ok">optimal</span></td></tr>
+      <tr><td colspan="5" style="color:var(--risk);padding-top:10px;">per-group-binary MILP — <strong>timed out &gt; 600 s</strong></td></tr>
+    </table></div>
+  </div>
+
+  <div class="col">
+    <h3>Power flow and the loss number</h3>
+    <p>IEEE 33-bus at 1.6× evening peak: V<sub>min</sub> 0.853 pu, 23/33 buses below 0.95 pu. A 0.5 MW battery discharge at bus 17 (weak tail) lifts V<sub>min</sub> to 0.868 pu, returns two buses to compliance, cuts line losses <strong>575 kW → 466 kW</strong>.</p>
+    <p><strong>19.1% technical-loss reduction is the most valuable number you have</strong> — the challenge text names reducing technical losses as an explicit success criterion, and it is the metric a DISCOM is actually measured on. Reproduce with <code>bench/check2.py</code>.</p>
+    <p class="note">Physics, for the write-up: loss = I²R. Power pushed down a long line dissipates as the square of current; a battery near the load cuts current on that line, so loss falls faster than linearly.</p>
+
+    <h3>Cross-subsidy ablation — the headline result</h3>
+    <p>150 households in four income tiers, one <strong>20 kWh</strong> shared battery (₹3.6 lakh — deliberately the <em>affordable</em> size), 60 kWp solar, <strong>seven days</strong> with battery state carried across days. Value of lost load is attached to <strong>load type, never to income</strong>: a poor household's fridge is worth exactly what a rich household's fridge is worth.</p>
+  </div>
+
+  <div class="panel">
+    <div class="panel-t">Critical load served by income tier, full week (%) · sim/run_week.py</div>
+    <div class="scroll"><table>
+      <tr><th>Scenario</th><th class="num">T1 poorest<br>45 hh</th><th class="num">T2<br>45 hh</th><th class="num">T3<br>40 hh</th><th class="num">T4 upper<br>20 hh</th><th class="num">Gap</th><th class="num">ENS kWh</th></tr>
+      <tr><td>S0 no storage, uncontrolled</td><td class="num">78.5</td><td class="num">78.6</td><td class="num">78.5</td><td class="num">78.6</td><td class="num">+0.1</td><td class="num">734.6</td></tr>
+      <tr><td>S1 battery, naive greedy</td><td class="num">84.9</td><td class="num">87.9</td><td class="num">92.5</td><td class="num">99.0</td><td class="num">+14.0</td><td class="num">614.3</td></tr>
+      <tr><td>S2 battery, revenue-weighted LP</td><td class="num" style="color:var(--risk);font-weight:600;">68.3</td><td class="num">100.0</td><td class="num">100.0</td><td class="num">100.0</td><td class="num" style="color:var(--risk);">+31.7</td><td class="num">614.3</td></tr>
+      <tr><td>S3 battery, LP + cross-subsidy <span class="chip mid">perfect foresight</span></td><td class="num" style="color:var(--good);font-weight:600;">95.3</td><td class="num">95.7</td><td class="num">95.9</td><td class="num">95.6</td><td class="num" style="color:var(--good);">+0.3</td><td class="num">614.3</td></tr>
+      <tr><td><strong>S3r production: rolling 24h/6h MPC</strong></td><td class="num" style="color:var(--good);font-weight:600;">95.8</td><td class="num">95.5</td><td class="num">95.4</td><td class="num">96.1</td><td class="num" style="color:var(--good);">+0.2</td><td class="num">614.3</td></tr>
+    </table></div>
+    <p class="note">672 timesteps. Floor enforced <strong>per day</strong>, not pooled across the week — a horizon-wide constraint would let the optimiser black out the poorest tier for a day and repay the energy later. S3r meets the 95% floor on <strong>all seven days</strong> (worst day 95.0%).</p>
+  </div>
+
+  <div class="col">
+    <p><strong>Three findings.</strong> (1) Revenue-weighted dispatch — what an unregulated operator does — dumps the <em>entire</em> shortfall on the poorest tier: T1 at 68.3% while every other tier sits at 100%. (2) The per-day cross-subsidy floor closes a 31.7 pp gap to 0.3 pp, lifting the poorest tier <strong>+27.0 pp</strong>, and lifting its <em>worst single day</em> from 67.9% to 91.5%. (3) <strong>Equity is free</strong> — energy not served is <strong>614.3 kWh in all three battery scenarios</strong>. The cross-subsidy does not cost a single kWh of total service; it only changes who receives it.</p>
+
+    <h3>Rolling horizon — and how little foresight is actually needed</h3>
+    <p>S3 sees all seven days at once, which no real controller can. <strong>S3r is the production design</strong>: a rolling 24-hour lookahead re-solved every 6 hours, carrying battery state and the day's delivered energy forward. It matches full-horizon perfect foresight exactly — <strong>identical ENS</strong> — and meets the guarantee on every day.</p>
+    <div class="scroll"><table style="margin:14px 0;">
+      <tr><th>Lookahead</th><th class="num">20 kWh ENS</th><th class="num">60 kWh ENS</th><th class="num">120 kWh ENS</th><th class="num">s/solve</th></tr>
+      <tr><td>full horizon (7 d)</td><td class="num">614.3</td><td class="num">386.7</td><td class="num">58.7</td><td class="num">1.38</td></tr>
+      <tr><td>48 h</td><td class="num">614.3</td><td class="num">386.7</td><td class="num">58.7</td><td class="num">0.68</td></tr>
+      <tr><td><strong>24 h</strong></td><td class="num">614.3</td><td class="num">386.7</td><td class="num">58.7</td><td class="num">0.34</td></tr>
+      <tr><td><strong>12 h</strong></td><td class="num">614.3</td><td class="num">386.7</td><td class="num">58.7</td><td class="num">0.18</td></tr>
+      <tr><td>6 h</td><td class="num" style="color:var(--risk);">632.1</td><td class="num" style="color:var(--risk);">478.2</td><td class="num" style="color:var(--risk);">250.5</td><td class="num">0.09</td></tr>
+      <tr><td>3 h</td><td class="num" style="color:var(--risk);">632.1</td><td class="num" style="color:var(--risk);">478.2</td><td class="num" style="color:var(--risk);">253.3</td><td class="num">0.05</td></tr>
+    </table></div>
+    <p><strong>A half-day-ahead forecast is enough.</strong> 12–24 h matches perfect foresight at every battery size; below 12 h it degrades, and the penalty grows with battery size — at 120 kWh a 6-hour lookahead costs 58.7 → 250.5 kWh. This matters commercially: you need a cheap day-ahead weather forecast, not a week-ahead prediction pipeline, and at <strong>0.34 s per solve the controller runs on a Raspberry Pi</strong>.</p>
+
+    <h3>When the fairness rule matters — and when it does not</h3>
+    <p>Sweeping battery size gives a clean boundary. <strong>At or above ~50 kWh every tier reaches 100% and the entitlement rule is irrelevant.</strong> Between roughly 15 and 45 kWh the rule decides everything. <strong>Below ~15 kWh a hard guarantee is infeasible</strong> — no allocation rule rescues an asset that is simply too small.</p>
+    <p><strong>This is the argument for the affordable case.</strong> Exactly where a low-income community can afford storage, the fairness rule is the difference between the poorest tier getting 68% and 95% of its critical load. Where storage is plentiful, nobody needs the ledger.</p>
+
+    <h3 style="color:var(--risk);">Five corrections made during development</h3>
+    <p>Quote no number from this section without reading them; each one changed the result.</p>
+    <p><strong>1 — the first model was degenerate.</strong> v1 gave every group equal critical VoLL, so the objective was indifferent to <em>who</em> was served and the solver broke ties arbitrarily. Its per-tier numbers were meaningless artefacts, and it showed cross-subsidy doing nothing at all.</p>
+    <p><strong>2 — flexible VoLL was set too close to grid cost</strong> (₹8 against ₹7/kWh), making the solver nearly indifferent to shedding flexible load. That inflated ENS and produced a spurious result in which storage looked <em>worse</em> than no storage. Raised to ₹25; verified stable across ₹20–40, and the equity conclusion strengthens as it rises.</p>
+    <p><strong>3 — the "monsoon stress test" framing was wrong.</strong> A control run with flat solar returns byte-identical results: at 20 kWh the daily solar multiplier has <em>no effect</em>, because the deficit sits in the 18:00–23:00 window where solar is zero anyway and the pack is too small to time-shift daytime surplus. The feeder is <strong>evening-power-limited, not solar-energy-limited</strong>. Day-to-day demand is the real driver, and solar variability only begins to bite above ~50 kWh.</p>
+    <p><strong>4 — a daily guarantee does not compose with a sub-daily commit.</strong> A 24-hour window starting mid-day contains no complete calendar day, so a "day fully inside the window" rule applied no constraint at all and the guarantee silently vanished — the controller scored 86% while appearing to run correctly. The correct MPC form carries the energy already delivered today and requires the remainder of the day to close the balance.</p>
+    <p><strong>5 — values above the floor are degenerate.</strong> Once the 95% floor is met, extra service to any tier has equal value and the solver tie-breaks arbitrarily. Differences of ~0.5 pp above the floor are noise. Quote the floor, not the achieved surplus.</p>
+    <p><strong>Also honest:</strong> the rolling controller re-solves on real data and does not yet model forecast <em>error</em> — adding noise to what the optimiser sees is the next step. Cross-subsidy raises SAIFI while cutting SAIDI: it splits one long interruption into several short ones, and whether households prefer that is unknown.</p>
+
+    <h3 style="color:var(--risk);">Dependency trap — RAMP is not NumPy 2 compatible</h3>
+    <p>RAMP 0.5.0 (latest) declares <code>numpy&gt;=1.21.2</code> with <strong>no upper bound</strong>, so pip installs a broken combination silently. Two runtime failures, both verified:</p>
+    <pre><code>numpy &gt;= 2.0   TypeError: only 0-dimensional arrays can be
+               converted to Python scalars
+               ramp/core/core.py:1301  int(np.diff(...))
+
+pandas &gt;= 2.2  ValueError: invalid unit abbreviation: T
+               ramp/core/core.py:299   pd.Timedelta(1,"T")</code></pre>
+    <p><strong>Fix: two virtual environments.</strong> Generate profiles under <code>requirements-ramp.txt</code> (<code>numpy&lt;2</code>, <code>pandas&lt;2.2</code>), write CSV, and never import RAMP in the main sim. Both files are committed.</p>
+  </div>
+</section>
+
+<!-- 04 ================================================= -->
+<section>
+  <div class="sec-head"><div class="sec-num">04</div><div class="col">
+    <h2>Gaps, and the solutions found</h2>
+  </div></div>
+  <div class="col">
+    <p>Four parallel research agents ran on 24 Aug 2026. Seven of nine gaps now have a named tool, a real number, or a tested install. Two remain genuinely open and are marked in red.</p>
+  </div>
+
+  <div class="g"><div class="g-n">01</div><div>
+    <h4>No Indian household interval-load data exists</h4>
+    <p>CEEW IRES 2020 (14,850 households) is <em>survey</em> data — appliance ownership, not time series. No DISCOM has released interval curves. Confirmed absent, not merely hard to find.</p>
+    <p class="sol"><b>Solved</b> Use <strong>RAMP</strong> (<code>pip install rampdemand</code>) — stochastic bottom-up load simulator built for developing-country contexts with no metered data. Randomised per-household switch-on times mean <strong>diversity emerges from the simulation</strong> rather than being faked with a coincidence factor. Tested end-to-end; output validated on three independent checks: 82 kWh/household/month (MSEDCL BPL slab is 0–100), peak hour 21:00 (matches Prayas eMARC metered data), load factor 0.40 (residential range 0.35–0.55).</p>
+    <p class="sol">Parameters to use: lights+fans+TV = <strong>~80% of low-income consumption</strong> (not fridge/AC); fans owned by 90%; AC 13.3% nationally; evening peak <strong>21:00 not 18:00</strong>; summer nights <em>rise</em> to ~350 W/household as fans run overnight.</p>
+    <p class="src">RAMP github.com/RAMP-project/RAMP · CEEW IRES 2020 · Prayas eMARC (115 households incl. Pune peri-urban, minute-level, 2018–20)</p>
+  </div></div>
+
+  <div class="g"><div class="g-n">02</div><div>
+    <h4>No demand-response market exists in India at this scale</h4>
+    <p>BSES Yamuna paid ₹1/kWh to 19 industrial consumers (2017 pilot). Tata Power-DDL pays residential ₹50–100 flat plus lucky draw. CERC ancillary services need 1 MW at transmission level — structurally excluding one feeder. MERC's 2024 Demand Flexibility incentive (₹0.20 cr/MW) is paid to the <strong>DISCOM</strong>, not to you.</p>
+    <p class="sol"><b>Solved</b> Treat DR revenue as <strong>₹0</strong>. Position as infrastructure for the obligation market MERC is currently writing (DISCOMs must shift 7% of peak within 5 years). Most competing entries will assert DR revenue that does not exist — knowing it does not is the differentiator.</p>
+    <p class="src">bsesdelhi.com · tatapower-ddl.com · MERC Demand Flexibility &amp; DSM Regulations 2024</p>
+  </div></div>
+
+  <div class="g"><div class="g-n">03</div><div>
+    <h4>No third-party smart-meter data API</h4>
+    <p>RDSS has installed ~6 crore of 20.33 crore sanctioned (~30%), deadline slipped to March 2028. Meters do produce 15-min data, but it sits with DISCOM/AMISP under bilateral NDAs. India has no Green Button equivalent.</p>
+    <p class="sol"><b>Solved</b> Architect CT-clamp-first at feeder head and battery; smart-meter ingestion is an opportunistic enhancement. Reframe as a feature: <em>the system works on the ~70% of feeders that have no smart meters</em>.</p>
+  </div></div>
+
+  <div class="g"><div class="g-n">04</div><div>
+    <h4>Schneider already sells this category</h4>
+    <p>EcoStruxure Microgrid Advisor / Operation / Flex exist, as does Siemens Spectrum Power ADMS.</p>
+    <p class="sol"><b>Solved</b> Position as an India last-mile application layer <em>on top of</em> EcoStruxure — community-ownership ledger, tariff-aware dispatch, graceful degradation without metering. Complement, never replace.</p>
+  </div></div>
+
+  <div class="g"><div class="g-n">05</div><div>
+    <h4>The ML forecaster may not beat the naive baseline</h4>
+    <p>At 50–100 households, persistence sits at ~10–13% nMAE and the best deep models only ~2 points better. Under six months of training data, persistence often wins outright.</p>
+    <p class="sol"><b>Solved</b> Use <code>pvlib</code> ModelChain for PV (tilt ≈ 19°, azimuth 180°, sanity-check CUF <strong>17–19%</strong> for Maharashtra). Benchmark against <strong>smart persistence</strong> — <code>k_c(t) × clearsky(t+h)</code> where k<sub>c</sub> is the clear-sky index — not naive persistence. MAPE breaks for solar (divide-by-zero at night): use capacity-normalised nRMSE over daylight hours plus skill score <code>1 − RMSE_model/RMSE_base</code>. Split with <code>TimeSeriesSplit</code>, never random k-fold.</p>
+    <p class="src">pvlib-python.readthedocs.io · standard solar-forecasting benchmarking convention</p>
+  </div></div>
+
+  <div class="g"><div class="g-n">06</div><div>
+    <h4>No open Indian feeder topology</h4>
+    <p>No Indian 11 kV/LV feeder model published in pandapower or OpenDSS format.</p>
+    <p class="sol"><b>Solved</b> Adapt a standard case with real Indian parameters and publish the substitution table — the traceable substitution is what makes it defensible. Base voltage <strong>11 kV</strong> (not IEEE's 12.66), LV 415 V, DT secondary 433 V. Real DT ratings 25/63/100/200 kVA; a 100 kVA DT serves 60–150 households. ACSR conductors by Indian name (Weasel/Rabbit/Dog) plus LT Aerial Bunched Cable, which India uses widely against theft. Voltage violation threshold <strong>±6%</strong> (CEA), with up to −9% tolerated at the far end of long rural feeders. Loss sanity check: <strong>6–12% technical</strong> is credibly Indian; under 3% reads European, over 20% means theft has been confused with technical loss (national AT&amp;C 16.16%, FY25).</p>
+    <p class="sol"><strong>Strongest move:</strong> use the IEEE <em>European LV</em> test feeder rather than 33-bus and skew phase loading ~40/35/25%. Indian LV is heavily single-phase tapped by linemen with no formal balancing — real, documented, and balanced 33-bus physically cannot represent it.</p>
+    <p class="src">CEA Distribution Planning Criteria 2024 · IS 398 Pt-II · IS 1180 · PIB AT&amp;C data</p>
+  </div></div>
+
+  <div class="g"><div class="g-n">07</div><div>
+    <h4>Reliability metrics computed wrongly are easy to get caught on</h4>
+    <p class="sol"><b>Solved</b> Outage <strong>event</strong> detection is run-length encoding on a boolean unserved mask — steps 40,41,42 and 50,51 are <strong>2 events, not 5</strong>. SAIFI counts events; ENS sums energy. IEEE 1366 is binary, so for partial curtailment: feed the continuous unserved fraction into ENS/AENS, and report SAIFI/SAIDI against an explicitly stated service threshold, documented as your modelling choice.</p>
+    <p class="sol"><strong>Limitation to state, not hide:</strong> IEEE 1366's momentary/sustained cutoff is 5 minutes. At 15-min timesteps every detected event is ≥15 min, so MAIFI is structurally unreportable. For LOLE you need a Monte-Carlo ensemble with a coefficient-of-variation stopping rule (COV ≤ 5%); a single deterministic run honestly supports only ENS, SAIDI and SAIFI. No maintained open-source Python package computes these — implement directly, it is a few lines of groupby.</p>
+    <p class="src">IEEE 1366 · pandapower's reliability module is Pro/commercial, not in the open-source core</p>
+  </div></div>
+
+  <div class="g"><div class="g-n">08</div><div>
+    <h4>Hardware demo carries real electrical risk</h4>
+    <p class="sol"><b>Solved</b> Use <strong>PZEM-004T</strong> (~₹600) — gives V, I, P, energy over UART with a <em>clip-on</em> CT clamp, no bare mains contact. <strong>Do not use ACS712</strong>: it requires cutting the live conductor and routing it through the module. <strong>Switch a 12 V lamp, not mains</strong> — identical to a judge, and it cannot hurt you. Local Mosquitto broker, not cloud, so a live demo has no WiFi dependency. ESP32 DevKit ~₹350, opto-isolated relay ~₹80. Total BOM ≈ ₹1,600–1,800, ~1.5–2 days.</p>
+  </div></div>
+
+  <div class="g open"><div class="g-n">09</div><div>
+    <h4>Two gaps remain genuinely open</h4>
+    <p><strong>(a) Legal:</strong> whether a cooperative may retail-sell power to its 150 member households without triggering distribution-licensing rules, and whether MERC's virtual net metering covers <em>battery storage</em> or solar generation only. No clean source found either way.</p>
+    <p><strong>(b) Affordability for the poorest tier:</strong> see §5. No revenue lever closes it. The cross-subsidy design is now <strong>implemented and demonstrated in simulation</strong> (§3) — it closes a 31.7 pp reliability gap at exactly zero cost in total energy served — but that is a modelled result on synthetic profiles, not a field trial, and it does not reduce the ₹322/month subscription itself.</p>
+    <p class="sol"><b>Do not hide</b> State both plainly in the submission. A team that names its own open questions reads as credible; one that papers over them fails the first hard question at the finale.</p>
+  </div></div>
+</section>
+
+<!-- 05 ================================================= -->
+<section>
+  <div class="sec-head"><div class="sec-num">05</div><div class="col">
+    <h2>Economics — the uncomfortable part</h2>
+  </div></div>
+  <div class="col">
+    <p>Sizing for 150 households at ~1.5 kWh usable evening backup each: <strong>250–300 kWh battery, 55–60 kWp solar</strong>. Capex builds to roughly <strong>₹1 crore</strong> (₹64,667/household) before subsidy.</p>
+  </div>
+
+  <div class="metrics">
+    <div class="metric"><div class="v bad">₹850</div><div class="k">/household/month<br>commercial debt — dead</div></div>
+    <div class="metric"><div class="v good">₹322</div><div class="k">/household/month<br>with 65–70% grant</div></div>
+    <div class="metric"><div class="v acc">₹385–450</div><div class="k">/household/month<br>already spent on backup</div></div>
+  </div>
+
+  <div class="col">
+    <h3>The insight that saves the pitch</h3>
+    <p>Households <strong>already buy backup, individually and inefficiently</strong>. An inverter plus 150 Ah tubular battery costs ₹15,000–22,000 and is replaced every 3–4.5 years — about <strong>₹385–450/household/month</strong> amortised. At ₹322/month you are <em>cheaper than what they already pay</em>.</p>
+    <div class="warn"><strong>UNVERIFIED — and it is the load-bearing number in the whole business case.</strong> A dedicated research pass (24 Aug 2026) failed to confirm <em>any</em> component of ₹385–450: no Maharashtra inverter/battery ownership rate, no Maharashtra-specific tubular-battery life study, no confirmed 2025-26 street price. The figure is market convention, not evidence. <strong>Treat it as a hypothesis until three real batteries have been photographed in the field with their date stickers and three real purchase prices recorded.</strong> If it comes back nearer ₹200, “cheaper than what you already pay” collapses and the pitch needs a different spine — better to learn that in September than in January. See <code>plan/story.html</code> §07 Q4.</div>
+    <p>So the pitch is not <em>"pay extra for reliability."</em> It is <strong>"stop buying a battery that dies every three years — pool it instead."</strong> Pooling also wins physically: one 250 kWh pack has real thermal management and a proper BMS (4,000–6,000 cycles), plus diversity — 150 homes never need backup simultaneously.</p>
+
+    <h3 style="color:var(--risk);">The gap that must be stated</h3>
+    <p>Households with <strong>no existing backup — the poorest tier — are not served affordably.</strong> For them ₹322/month is new spend on top of a ₹200–500 bill. This collides directly with the challenge's own wording: <em>"viable for low-income urban and peri-urban communities, not only well-resourced users."</em> The §2 cross-subsidy ledger is the proposed answer.</p>
+    <p><strong>Grant dependence is normal, not a failure.</strong> Every surviving Indian precedent — Gram Oorja (already operating community-governed systems in Maharashtra), Dhundi/SPICE cooperative, KUSUM-backed cooperatives — is subsidy-heavy. None is fully commercially financed. Say so.</p>
+
+    <h3>Legal structure</h3>
+    <p><strong>Registered cooperative society</strong>, structured as a group-captive consumer under Electricity Act §9. Solar needs no generation licence (§7). Precedents: Dhundi/SPICE (Gujarat, sells surplus at ₹4.63/kWh), Hukkeri co-op (Karnataka, running since 1969), Maharashtra sugar cooperatives (~1,250 MW cogeneration — proves the pathway at scale in-state).</p>
+
+    <h3>RESOLVED — ToD arbitrage is ₹0, confirmed against the primary order</h3>
+    <p><strong>This was an open question in earlier versions. It is now settled, and the answer is the pessimistic one.</strong> Revised ToD Table 8 of the MERC post-remand order (Case No. 75 of 2025, ~25 Mar 2026, pp.75–76) shows the <strong>+20% peak-hours (17:00–24:00) surcharge applying to commercial and industrial categories only</strong>. The column for LT-Residential and HT Group Housing Societies reads <strong>zero</strong> for peak hours. Table 404 of the MYT order (p.567) likewise omits LT-I Residential from the mandatory-ToD list.</p>
+    <p>The only residential ToD entry is a <strong>solar-hours (09:00–17:00) rebate of −₹0.80/unit in FY2025-26</strong>, rising to −₹1.00 by FY2029-30. The night rebate was removed. And the rebate only activates <em>after a ToD or smart meter is installed</em> — an ordinary domestic connection gets neither charge nor rebate.</p>
+    <p><strong>Consequence:</strong> there is no two-sided spread to arbitrage, so <strong>ToD revenue is zero</strong>, not "probably zero". <strong>Only two revenue levers are reliable:</strong> solar self-consumption avoiding retail tariff, and displaced individual backup spend. Do not put ToD arbitrage in a financial model.</p>
+
+    <h3>Tariff of record — MSEDCL LT-I(B), FY2025-26</h3>
+    <p>Fixed charge <strong>₹130/connection/month</strong> (BPL ₹34; three-phase adds ₹430). Energy charge including wheeling, ₹/kWh: <strong>1–100 units ₹5.74 · 101–300 ₹12.57 · 301–500 ₹16.85 · above 500 ₹19.15</strong>. Electricity duty and FAC/FPPPA sit on top and were <em>not</em> verified — ~16% duty is assumed below and must be checked against a real bill.</p>
+    <div class="warn"><strong>Litigation caveat.</strong> "FY2025-26" spans two regimes. Case 217 of 2024 (28 Mar 2025) was stayed on 2 Apr 2025; old rates ran Apr–Jun 2025; the Case 75 of 2025 review order (25 Jun 2025) set the rates above from 1 Jul 2025; the Bombay High Court set that aside on 3 Nov 2025 and the Supreme Court remanded on 17 Nov 2025 while directing the same tariff continue. The post-remand order confirms the FY2025-26 tariff is unchanged. FY2026-27 rates (from 1 Apr 2026) are slightly different: 1–100 ₹5.56 · 101–300 ₹12.40 · 301–500 ₹16.64 · &gt;500 ₹19.13. <strong>Cross-check against an actual MSEDCL bill before quoting.</strong></div>
+
+    <h3>NEW GAP — a flat ₹322/month subscription is regressive</h3>
+    <p>Running the tariff above against the four modelled tiers exposes something the earlier economics missed entirely:</p>
+    <div class="scroll"><table>
+      <thead><tr><th>Tier</th><th>Units/mo</th><th>Est. bill incl. ~16% duty</th><th>Flat ₹322 as % of bill</th><th>Consumption-tiered fee</th><th>As % of bill</th></tr></thead>
+      <tbody>
+        <tr><td>T1 poorest</td><td class="mono">48</td><td class="mono">₹470</td><td class="mono">68%</td><td class="mono">₹155</td><td class="mono">33%</td></tr>
+        <tr><td>T2 low</td><td class="mono">78</td><td class="mono">₹670</td><td class="mono">48%</td><td class="mono">₹252</td><td class="mono">38%</td></tr>
+        <tr><td>T3 middle</td><td class="mono">120</td><td class="mono">₹1,108</td><td class="mono">29%</td><td class="mono">₹387</td><td class="mono">35%</td></tr>
+        <tr><td>T4 upper</td><td class="mono">225</td><td class="mono">₹2,639</td><td class="mono">12%</td><td class="mono">₹726</td><td class="mono">28%</td></tr>
+      </tbody>
+    </table></div>
+    <p><strong>A flat fee is 68% of the poorest household's electricity bill and 12% of the richest's.</strong> The dispatch rule is carefully equitable; the pricing on top of it was not. That is an embarrassing inconsistency to be caught on, and it is cheap to fix.</p>
+    <p><strong>The fix, and it needs no new argument:</strong> charge <strong>₹3.23/unit of monthly consumption</strong> instead of a flat ₹322. This raises exactly the same ₹48,300/month across 150 households, lands every tier between 28% and 38% of bill, and <em>mirrors the structure MSEDCL already uses</em> — the state tariff itself runs ₹5.74 to ₹19.15 across slabs. The cross-subsidy principle is not something we are introducing; it is already in the tariff we are billed under.</p>
+    <p><strong>Still open:</strong> even at ₹155/month, T1 is new spend for a household with no existing backup to displace. Tiering narrows the affordability gap; it does not close it. Say both halves.</p>
+  </div>
+</section>
+
+<!-- 06 ================================================= -->
+<section>
+  <div class="sec-head"><div class="sec-num">06</div><div class="col"><h2>Plan, staged to real deadlines</h2></div></div>
+
+  <div class="stage">
+    <div class="stage-when"><span class="d">Aug 24 – Sep 8</span><span class="t">Weeks 1–2</span></div>
+    <div>
+      <h3>Scenario and baseline</h3>
+      <ul>
+        <li>Email organisers for the judging rubric. Day one, costs nothing, shapes everything.</li>
+        <li>Register the team (≤4). Commit to <strong>Maharashtra / MSEDCL</strong>.</li>
+        <li>Generate profiles with RAMP in its own pinned venv → CSV. 150 households, 4 priority tiers.</li>
+        <li>Solar via Open-Meteo + pvlib. Check CUF lands 17–19%.</li>
+        <li>Pull Prayas ESMI voltage data from Harvard Dataverse — best real Indian outage baseline, free, no login.</li>
+        <li><strong>Compute the do-nothing baseline first</strong> — ENS, SAIDI, SAIFI. Every later claim is measured against it.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="stage-when"><span class="d">Sep 8 – Sep 22</span><span class="t">Weeks 3–4</span></div>
+    <div>
+      <h3>Engine and evidence</h3>
+      <ul>
+        <li>Port the verified LP in: virtual SoC sub-accounts, 4 VoLL tiers, rolling 8h horizon.</li>
+        <li>Forecaster with honest smart-persistence comparison and skill score.</li>
+        <li>pandapower loop for voltage violations and the technical-loss ledger.</li>
+        <li><strong>The ablation chart:</strong> no control → naive battery → + forecast-aware → + fairness-aware. Four bars, one story.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="stage-when"><span class="d">Sep 22 – Oct 4</span><span class="t">Weeks 5–6</span></div>
+    <div>
+      <h3>Win the idea round on writing</h3>
+      <ul>
+        <li>Write-up with assumptions explicit — synthetic data, grant dependence, both open questions.</li>
+        <li>Architecture diagram on EcoStruxure's three layers.</li>
+        <li>Wireframes: DISCOM view and resident view.</li>
+        <li>Ownership model: cooperative society, cross-subsidy ledger, ₹/household/month, payback.</li>
+        <li><strong>Submit by Oct 4.</strong></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="stage-when"><span class="d">Oct 11 – Nov 22</span><span class="t">Prototype</span></div>
+    <div>
+      <h3>Make it a system</h3>
+      <ul>
+        <li>Live re-optimising demo — drag a cloud across the forecast, dispatch and ledger respond in under a second.</li>
+        <li>Monte-Carlo ensemble for defensible LOLE (COV ≤ 5%), closing gap 07.</li>
+        <li><strong>ESP32 node</strong> — PZEM-004T + relay + 12 V lamp over MQTT. ~₹1,700, ~2 days. Almost no software-track team brings anything physical.</li>
+        <li>Shapley or Nash-bargaining fairness audit on a 10-household subset — offline validation of the live LP.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- 07 ================================================= -->
+<section>
+  <div class="sec-head"><div class="sec-num">07</div><div class="col">
+    <h2>Unverified — resolve before claiming</h2>
+  </div></div>
+  <div class="col">
+    <p>Research flagged these explicitly rather than inventing values. Treat every one as an open question in the submission.</p>
+    <ol>
+      <li><del>Whether MSEDCL residential consumers face any ToD peak surcharge at all.</del> <strong>RESOLVED 24 Aug 2026 — they do not.</strong> MERC Case 75 of 2025 post-remand order, revised ToD Table 8, pp.75–76: peak surcharge is zero for LT-Residential. Solar-hours rebate only, and only with a ToD/smart meter. See §05.</li>
+      <li>Whether a cooperative can retail-sell power to member households without a distribution licence.</li>
+      <li>Whether MERC virtual net metering covers battery storage, and a dispersed feeder co-op rather than a housing society.</li>
+      <li>India-specific small-scale (200–500 kWh) BESS ₹/kWh — currently extrapolated from utility-scale ₹11,000–11,500 and retail ₹20,000–28,000, not sourced.</li>
+      <li>Whether PM Surya Ghar's group-housing subsidy (₹18,000/kW) applies to a cooperative-owned feeder asset.</li>
+      <li>Exact CEA statutory voltage limit wording — pull the 2024 Distribution Planning Criteria PDF.</li>
+      <li>Maharashtra-specific low-income household electricity spend — national/other-state proxies used (₹200–500/month).</li>
+    </ol>
+    <hr class="soft">
+    <h3>Files</h3>
+    <pre><code>plan/feeder-flex-plan.html   this document
+plan/story.html              THE PITCH — human story, spoken script, slides, field interview
+bench/bench_v3.py            LP solve benchmark (0.18s result)
+bench/check2.py              binary-safety + pandapower voltage/loss
+data/gen_profiles.py         working RAMP script (82 kWh/month validated)
+sim/scenario.py              150 hh, 4 income tiers, 3 entitlement schemes
+sim/dispatch.py              s0/s1 rule-based + s_lp2 forecast-aware LP
+sim/run_ablation.py          4-rung ablation, 1 day
+sim/run_week.py              4-rung ablation, 7 days (headline)
+sim/sweep.py                 battery-size sweep (where fairness binds)
+sim/foresight.py             how much lookahead the controller needs
+sim/human.py                 percentages -> minutes of dark per household
+sim/RESULTS.md               generated results + caveats
+requirements-sim.txt         main env — numpy 2.x fine
+requirements-ramp.txt        RAMP env — numpy&lt;2, pandas&lt;2.2 REQUIRED</code></pre>
+    <p class="note">The venv is not committed. Recreate both from the requirements files; RAMP must live in its own environment.</p>
+    <hr class="soft">
+    <p><strong>Bottom line.</strong> Engineering is verified and the tractability trap is already defused. Competition in this track is thin, though Schneider's past winners skew solar-agriculture, so feeder economics must be made legible to non-specialists. What decides this is not the optimiser — it is whether the submission is grounded in what Indian regulation and Indian household budgets actually permit. <strong>Most entries will assert a demand-response revenue stream that does not exist and a P&amp;L that closes without subsidy. Being the team that knows better, and designs for it, is the winning position.</strong></p>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

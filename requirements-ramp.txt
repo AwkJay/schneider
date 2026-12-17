@@ -1,0 +1,11 @@
+# SEPARATE env — RAMP 0.5.0 is NOT compatible with numpy 2.x or pandas 2.2+.
+# Verified failures on 2026-08-24:
+#   numpy>=2.0   -> TypeError: only 0-dimensional arrays can be converted to Python scalars
+#                   (ramp/core/core.py:1301, int(np.diff(...)))
+#   pandas>=2.2  -> ValueError: invalid unit abbreviation: T
+#                   (ramp/core/core.py:299, pd.Timedelta(1,"T"))
+# RAMP declares numpy>=1.21.2 with NO upper bound, so pip installs a broken combo silently.
+# Workflow: generate profiles here -> write CSV -> main sim env never imports ramp.
+numpy<2
+pandas<2.2
+rampdemand==0.5.0

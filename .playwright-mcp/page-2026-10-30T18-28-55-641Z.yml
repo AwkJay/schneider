@@ -1,0 +1,278 @@
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - generic [ref=e4]: Feeder Flex
+      - generic [ref=e5]: "Simulated feeder: 150 homes"
+      - generic [ref=e6]: "Meters: simulated"
+      - generic [ref=e7]: "Solar: simulated"
+      - generic "Dark minutes = unmet basic-load energy divided by the tier's mean basic evening draw. The Phase 1 reference script divides by an extra factor of 4, so its figures are 4x smaller. Both are returned (dark_min and dark_min_ref)." [ref=e8]:
+        - text: Dark-minute basis
+        - combobox "Dark-minute basis" [ref=e9]:
+          - option "Corrected" [selected]
+          - option "Phase 1 reference"
+    - navigation [ref=e10]:
+      - button "DISCOM view" [ref=e11] [cursor=pointer]
+      - button "Co-op operator" [active] [ref=e12] [cursor=pointer]
+      - button "Household app" [ref=e13] [cursor=pointer]
+      - button "Compare" [ref=e14] [cursor=pointer]
+    - main [ref=e15]:
+      - generic [ref=e110]:
+        - generic [ref=e112]:
+          - button "Play" [ref=e113] [cursor=pointer]
+          - button "Step 15 min" [ref=e114] [cursor=pointer]
+          - generic [ref=e115]:
+            - text: Speed
+            - combobox "Speed" [ref=e116]:
+              - option "1 step / 0.5 s"
+              - option "2 steps" [selected]
+              - option "1 h / tick"
+              - option "3 h / tick"
+              - option "6 h / tick"
+          - generic [ref=e117]: Day 1 00:00, step 0 of 672
+          - 'button "Fail-safe test: stop controller" [ref=e118] [cursor=pointer]'
+        - generic [ref=e119]:
+          - generic [ref=e120]:
+            - generic [ref=e121]:
+              - generic [ref=e122]:
+                - heading "Battery state of charge" [level=3] [ref=e123]
+                - generic [ref=e124]: 50%
+                - generic [ref=e125]: 20 kWh, 10 kW
+              - generic [ref=e126]:
+                - heading "Fairness gap (worst minus best tier)" [level=3] [ref=e127]
+                - generic [ref=e128]: 0 min
+                - generic [ref=e129]: latest evening (day 1); run average 0 min
+              - generic [ref=e130]:
+                - heading "Solve time per step" [level=3] [ref=e131]
+                - generic [ref=e132]: 0 ms
+                - generic [ref=e133]: mean 0, max 0 ms, 0 solves
+            - generic [ref=e134]:
+              - generic [ref=e135]:
+                - heading "Minutes dark per tier" [level=2] [ref=e136]
+                - generic [ref=e137]: Latest evening and run average. Corrected basis.
+                - generic [ref=e140]:
+                  - list [ref=e142]:
+                    - listitem [ref=e143]:
+                      - img "Latest evening legend icon" [ref=e144]
+                      - text: Latest evening
+                    - listitem [ref=e146]:
+                      - img "Run average legend icon" [ref=e147]
+                      - text: Run average
+                  - application [ref=e149]:
+                    - generic [ref=e160]:
+                      - generic [ref=e161]:
+                        - generic [ref=e162]: T1
+                        - generic [ref=e164]: T2
+                        - generic [ref=e166]: T3
+                        - generic [ref=e168]: T4
+                      - generic [ref=e170]:
+                        - generic [ref=e171]: "0"
+                        - generic [ref=e173]: "1"
+                        - generic [ref=e175]: "2"
+                        - generic [ref=e177]: "3"
+                        - generic [ref=e179]: "4"
+              - generic [ref=e181]:
+                - heading "Battery, day 1" [level=2] [ref=e182]
+                - generic [ref=e185]:
+                  - list [ref=e187]:
+                    - listitem [ref=e188]:
+                      - img "SoC kWh legend icon" [ref=e189]
+                      - text: SoC kWh
+                    - listitem [ref=e191]:
+                      - img "kW (+ discharge) legend icon" [ref=e192]
+                      - text: kW (+ discharge)
+                  - application [ref=e194]:
+                    - generic [ref=e203]:
+                      - generic [ref=e204]: "0"
+                      - generic [ref=e206]: "6"
+                      - generic [ref=e208]: "12"
+                      - generic [ref=e210]: "18"
+                      - generic [ref=e212]: "24"
+            - generic [ref=e214]:
+              - heading "Controller action log" [level=2] [ref=e215]
+              - generic [ref=e216]: "Day 1 00:00Started: policy fair, evening limit 14 kW, battery 20 kWh"
+          - generic [ref=e218]:
+            - generic [ref=e219]:
+              - heading "Scenario knobs" [level=2] [ref=e220]
+              - generic [ref=e221]:
+                - generic [ref=e222]:
+                  - text: Policy
+                  - combobox "Policy" [ref=e223]:
+                    - option "No battery"
+                    - option "Greedy battery"
+                    - option "Profit-first"
+                    - option "Fair rule" [selected]
+                - generic [ref=e224]:
+                  - text: Evening limit (kW)
+                  - spinbutton "Evening limit (kW)" [ref=e225]: "14"
+                - generic [ref=e226]:
+                  - text: Battery (kWh)
+                  - spinbutton "Battery (kWh)" [ref=e227]: "20"
+                - generic [ref=e228]:
+                  - text: Solar (kWp)
+                  - spinbutton "Solar (kWp)" [ref=e229]: "60"
+                - generic [ref=e230]:
+                  - text: Solar data
+                  - combobox "Solar data" [ref=e231]:
+                    - option "Simulated" [selected]
+                    - option "Public data (PVGIS Nashik 2020)"
+              - button "Apply and restart week" [ref=e233] [cursor=pointer]
+              - generic [ref=e234]: "Solar has little effect on the result: the shortfall is in the evening when solar is zero."
+            - generic [ref=e235]:
+              - heading "Houses (150)" [level=2] [ref=e236]
+              - generic [ref=e237]:
+                - generic "house 0" [ref=e238]
+                - generic "house 1" [ref=e239]
+                - generic "house 2" [ref=e240]
+                - generic "house 3" [ref=e241]
+                - generic "house 4" [ref=e242]
+                - generic "house 5" [ref=e243]
+                - generic "house 6" [ref=e244]
+                - generic "house 7" [ref=e245]
+                - generic "house 8" [ref=e246]
+                - generic "house 9" [ref=e247]
+                - generic "house 10" [ref=e248]
+                - generic "house 11" [ref=e249]
+                - generic "house 12" [ref=e250]
+                - generic "house 13" [ref=e251]
+                - generic "house 14" [ref=e252]
+                - generic "house 15" [ref=e253]
+                - generic "house 16" [ref=e254]
+                - generic "house 17" [ref=e255]
+                - generic "house 18" [ref=e256]
+                - generic "house 19" [ref=e257]
+                - generic "house 20" [ref=e258]
+                - generic "house 21" [ref=e259]
+                - generic "house 22" [ref=e260]
+                - generic "house 23" [ref=e261]
+                - generic "house 24" [ref=e262]
+                - generic "house 25" [ref=e263]
+                - generic "house 26" [ref=e264]
+                - generic "house 27" [ref=e265]
+                - generic "house 28" [ref=e266]
+                - generic "house 29" [ref=e267]
+                - generic "house 30" [ref=e268]
+                - generic "house 31" [ref=e269]
+                - generic "house 32" [ref=e270]
+                - generic "house 33" [ref=e271]
+                - generic "house 34" [ref=e272]
+                - generic "house 35" [ref=e273]
+                - generic "house 36" [ref=e274]
+                - generic "house 37" [ref=e275]
+                - generic "house 38" [ref=e276]
+                - generic "house 39" [ref=e277]
+                - generic "house 40" [ref=e278]
+                - generic "house 41" [ref=e279]
+                - generic "house 42" [ref=e280]
+                - generic "house 43" [ref=e281]
+                - generic "house 44" [ref=e282]
+                - generic "house 45" [ref=e283]
+                - generic "house 46" [ref=e284]
+                - generic "house 47" [ref=e285]
+                - generic "house 48" [ref=e286]
+                - generic "house 49" [ref=e287]
+                - generic "house 50" [ref=e288]
+                - generic "house 51" [ref=e289]
+                - generic "house 52" [ref=e290]
+                - generic "house 53" [ref=e291]
+                - generic "house 54" [ref=e292]
+                - generic "house 55" [ref=e293]
+                - generic "house 56" [ref=e294]
+                - generic "house 57" [ref=e295]
+                - generic "house 58" [ref=e296]
+                - generic "house 59" [ref=e297]
+                - generic "house 60" [ref=e298]
+                - generic "house 61" [ref=e299]
+                - generic "house 62" [ref=e300]
+                - generic "house 63" [ref=e301]
+                - generic "house 64" [ref=e302]
+                - generic "house 65" [ref=e303]
+                - generic "house 66" [ref=e304]
+                - generic "house 67" [ref=e305]
+                - generic "house 68" [ref=e306]
+                - generic "house 69" [ref=e307]
+                - generic "house 70" [ref=e308]
+                - generic "house 71" [ref=e309]
+                - generic "house 72" [ref=e310]
+                - generic "house 73" [ref=e311]
+                - generic "house 74" [ref=e312]
+                - generic "house 75" [ref=e313]
+                - generic "house 76" [ref=e314]
+                - generic "house 77" [ref=e315]
+                - generic "house 78" [ref=e316]
+                - generic "house 79" [ref=e317]
+                - generic "house 80" [ref=e318]
+                - generic "house 81" [ref=e319]
+                - generic "house 82" [ref=e320]
+                - generic "house 83" [ref=e321]
+                - generic "house 84" [ref=e322]
+                - generic "house 85" [ref=e323]
+                - generic "house 86" [ref=e324]
+                - generic "house 87" [ref=e325]
+                - generic "house 88" [ref=e326]
+                - generic "house 89" [ref=e327]
+                - generic "house 90" [ref=e328]
+                - generic "house 91" [ref=e329]
+                - generic "house 92" [ref=e330]
+                - generic "house 93" [ref=e331]
+                - generic "house 94" [ref=e332]
+                - generic "house 95" [ref=e333]
+                - generic "house 96" [ref=e334]
+                - generic "house 97" [ref=e335]
+                - generic "house 98" [ref=e336]
+                - generic "house 99" [ref=e337]
+                - generic "house 100" [ref=e338]
+                - generic "house 101" [ref=e339]
+                - generic "house 102" [ref=e340]
+                - generic "house 103" [ref=e341]
+                - generic "house 104" [ref=e342]
+                - generic "house 105" [ref=e343]
+                - generic "house 106" [ref=e344]
+                - generic "house 107" [ref=e345]
+                - generic "house 108" [ref=e346]
+                - generic "house 109" [ref=e347]
+                - generic "house 110" [ref=e348]
+                - generic "house 111" [ref=e349]
+                - generic "house 112" [ref=e350]
+                - generic "house 113" [ref=e351]
+                - generic "house 114" [ref=e352]
+                - generic "house 115" [ref=e353]
+                - generic "house 116" [ref=e354]
+                - generic "house 117" [ref=e355]
+                - generic "house 118" [ref=e356]
+                - generic "house 119" [ref=e357]
+                - generic "house 120" [ref=e358]
+                - generic "house 121" [ref=e359]
+                - generic "house 122" [ref=e360]
+                - generic "house 123" [ref=e361]
+                - generic "house 124" [ref=e362]
+                - generic "house 125" [ref=e363]
+                - generic "house 126" [ref=e364]
+                - generic "house 127" [ref=e365]
+                - generic "house 128" [ref=e366]
+                - generic "house 129" [ref=e367]
+                - generic "house 130" [ref=e368]
+                - generic "house 131" [ref=e369]
+                - generic "house 132" [ref=e370]
+                - generic "house 133" [ref=e371]
+                - generic "house 134" [ref=e372]
+                - generic "house 135" [ref=e373]
+                - generic "house 136" [ref=e374]
+                - generic "house 137" [ref=e375]
+                - generic "house 138" [ref=e376]
+                - generic "house 139" [ref=e377]
+                - generic "house 140" [ref=e378]
+                - generic "house 141" [ref=e379]
+                - generic "house 142" [ref=e380]
+                - generic "house 143" [ref=e381]
+                - generic "house 144" [ref=e382]
+                - generic "house 145" [ref=e383]
+                - generic "house 146" [ref=e384]
+                - generic "house 147" [ref=e385]
+                - generic "house 148" [ref=e386]
+                - generic "house 149" [ref=e387]
+              - generic [ref=e388]:
+                - generic [ref=e389]: ok 150
+                - generic [ref=e390]: flexible delayed 0
+                - generic [ref=e391]: basic reduced 0
+                - generic [ref=e392]: fault mode 0
+  - generic [aria-hidden] [ref=e109]: "1"

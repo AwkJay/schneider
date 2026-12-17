@@ -1,0 +1,218 @@
+- generic [active] [ref=e1]:
+  - banner [ref=e2]:
+    - generic [ref=e3]:
+      - paragraph [ref=e4]: Yuva Yodha Energy Tech Hackathon 2026 · Challenge 03 · Grid Reliability & Renewable Intermittency · Idea submission
+      - heading "Feeder Flex" [level=1] [ref=e5]
+      - paragraph [ref=e6]: "The rule that decides who gets the light: fair dispatch of a shared neighbourhood battery under a DISCOM feeder limit."
+      - paragraph [ref=e7]: "Anchor geography: one 11 kV / 415 V feeder, about 150 peri-urban households, Pune district, Maharashtra (MSEDCL). Field site shortlisted: Velhe (Rajgad) taluka."
+      - paragraph [ref=e8]:
+        - text: A shared village battery, dispatched the obvious way, takes light away from the poorest house and gives it to the richest.
+        - emphasis [ref=e9]: Nobody decides this; arithmetic does.
+  - generic [ref=e11]:
+    - generic [ref=e12]:
+      - generic [ref=e13]:
+        - definition [ref=e14]: 44 min
+        - term [ref=e15]: No battery (today)
+      - generic [ref=e16]:
+        - definition [ref=e17]: 31 min
+        - term [ref=e18]: Shared battery, naive greedy
+      - generic [ref=e19]:
+        - definition [ref=e20]: 66 min
+        - term [ref=e21]: Shared battery, revenue-weighted (unregulated operator)
+      - generic [ref=e22]:
+        - definition [ref=e23]: 8 min
+        - term [ref=e24]: Shared battery + fairness ledger (this proposal)
+    - paragraph [ref=e25]:
+      - text: "Minutes of dark per evening for the poorest household, 18:00–23:00, week mean. Seven-day simulation, 150 households in four income tiers, one 20 kWh pack, 60 kWp rooftop solar. Energy not served is identical (614 kWh/week) in all three battery cases — the rule redistributes, it does not cost a kilowatt-hour. Source:"
+      - code [ref=e26]: sim/human.py
+      - text: ","
+      - code [ref=e27]: sim/run_week.py
+      - text: .
+  - main [ref=e28]:
+    - generic [ref=e30]:
+      - heading "The problem, at the scale of one distribution transformer" [level=2] [ref=e31]
+      - paragraph [ref=e32]: "As renewable share rises, the hours after sunset become the scarce hours: solar output is zero, the evening peak lands around 21:00 (Prayas eMARC metered data), and the DISCOM must hold feeder loads within what the upstream network and its power purchase can supply. This is the intermittency window the brief names. MSEDCL already rations by load type when supply is short: after the June 2026 Nashik storm, domestic supply was restored first and agricultural pump feeders last, in phases (Loksatta, 9 Jun 2026). That prioritisation exists today; it is ad hoc, by phone, at multi-day resolution, with no rule anyone can inspect."
+      - paragraph [ref=e33]: "We model the window as a DISCOM demand-response signal: an evening feeder-import limit that the community controller must honour. The headline case uses a limit of 14 kW against an evening demand averaging 35 kW — a severe 60% curtailment order — and the results below hold across limits from 14 to 50 kW, so the conclusion is not tied to one number."
+      - paragraph [ref=e34]: "The system sits on one 11 kV/415 V feeder: about 150 households plus small shops, 60 kWp of rooftop solar aggregated under virtual net metering, one shared 20 kWh / 10 kW LFP battery at the distribution transformer, and a small controller in each house that separates a critical circuit (lights, fan, phone, fridge) from a flexible one (pump, geyser, AC). Feeder Flex runs the prioritisation MSEDCL already does by phone — explicit, fair, automatic, every fifteen minutes."
+    - generic [ref=e36]:
+      - heading "How it works" [level=2] [ref=e37]
+      - paragraph [ref=e38]: Three layers, named to match the vocabulary the brief itself uses for connected infrastructure, plus one rule that sits above all of them.
+      - list [ref=e39]:
+        - listitem [ref=e40]:
+          - strong [ref=e41]:
+            - generic [ref=e42]: "01"
+            - text: Sense and act
+          - text: Feeder-head and battery CT metering at 15-minute resolution; per-household ESP32 controllers with a PZEM-004T clip-on meter and two opto-isolated relays, reporting over MQTT to a local broker. The system degrades gracefully to feeder-level metering only, because India has no third-party smart-meter data API and roughly 70% of feeders have no smart meters.
+        - listitem [ref=e43]:
+          - strong [ref=e44]:
+            - generic [ref=e45]: "02"
+            - text: Decide
+          - text: A 24-hour-ahead forecaster (pvlib clear-sky model with a smart-persistence baseline) and a dispatch linear program that chooses battery charge/discharge and per-archetype flexible-load curtailment every 15 minutes, re-solved every 6 hours on a Raspberry Pi. The fairness ledger sits above it as a hard constraint.
+        - listitem [ref=e46]:
+          - strong [ref=e47]:
+            - generic [ref=e48]: "03"
+            - text: Show
+          - text: A DISCOM view (feeder stress forecast, voltage violations, technical-loss ledger, demand-response receipt) and a Marathi-first resident view (own passbook balance, tonight's plan, why the pump waited, this month's fee net of solar credit, a dispute button).
+      - generic [ref=e49]:
+        - generic [ref=e50]: The fairness ledger
+        - paragraph [ref=e51]:
+          - text: "Each household holds a virtual state-of-charge sub-account in the shared pack — a passbook denominated in kilowatt-hours, credited from its solar share and entitlement, debited as it draws. One rule sits above the optimiser:"
+          - strong [ref=e52]: every household must receive at least 95% of its critical load every calendar day.
+          - text: When the feeder is short, the controller does not ask who pays most; it asks whose lights are about to fall below the floor, and takes from somebody's flexible load to keep them on.
+        - paragraph [ref=e53]: The floor is enforced per day, not pooled over the week, because a horizon-wide constraint would let the optimiser black out the poorest tier for a day and repay later.
+      - figure "Figure 1. Three layers on the brief's own vocabulary for connected infrastructure. Data flows up, setpoints flow down, money settles monthly through the cooperative ledger, and the DISCOM's evening import limit enters as a demand-response signal." [ref=e54]:
+        - img "Architecture diagram of Feeder Flex showing three layers — sense and act, decide, show — arranged around a shared battery at the distribution transformer, with data flow, setpoint flow, money flow and the DISCOM demand-response signal." [ref=e55]
+    - generic [ref=e58]:
+      - heading "Results" [level=2] [ref=e59]
+      - figure "Figure 3. Minutes of dark per evening, week mean, poorest and richest households. Same pack, solar and demand in the three battery cases." [ref=e60]:
+        - 'img "Bar chart of minutes of dark per evening, week mean, for the poorest and richest households under four dispatch rules: no storage, naive greedy, revenue-weighted, and the fairness ledger." [ref=e61]'
+      - figure [ref=e63]:
+        - img "Line chart of the poorest household's minutes of dark against the DISCOM import limit, comparing no battery, revenue-weighted dispatch and the fairness ledger, at a 20 kWh pack over seven days." [ref=e64]
+        - generic [ref=e65]:
+          - text: "Figure 4. Poorest household's minutes of dark against the DISCOM import limit, 20 kWh pack, seven days. Source:"
+          - code [ref=e66]: sim/cap_sweep.py
+          - text: .
+      - heading "Two honest readings" [level=3] [ref=e67]
+      - paragraph [ref=e68]: "The \"worse than owning no battery\" result is specific to the severest limit. The general result is stronger and holds everywhere scarcity exists: revenue-weighted dispatch leaves the richest household at zero minutes of dark and puts the entire shortfall on the poorest, and the ledger equalises it at identical energy not served. A 20 kWh pack, about Rs 3.6 lakh, keeps every household's critical circuit fully lit through a 43% evening curtailment order — if and only if dispatch is rule-governed."
+      - heading "The trade-off we are not hiding" [level=3] [ref=e69]
+      - paragraph [ref=e70]: "Interruptions triple while total dark time falls 70%. For the poorest tier, SAIDI (total minutes lost per week) falls from 1,785 to 540 minutes, but SAIFI (number of interruptions) rises from 7 to 21: one long cut becomes three short ones. Whether households prefer that is unknown. It is the first question of our field interview, and if the answer is \"long and predictable,\" a minimum-run-time constraint goes into the dispatcher and we report both results."
+    - generic [ref=e72]:
+      - heading "What a household pays" [level=2] [ref=e73]
+      - paragraph [ref=e74]: Three financing cases, all a 10-year loan at 10%. Net per household per month is what remains after the solar credit on the MSEDCL bill.
+      - table [ref=e76]:
+        - caption [ref=e77]: Financing cases and net cost per household per month (Rs)
+        - rowgroup [ref=e78]:
+          - row [ref=e79]:
+            - columnheader "Financing case" [ref=e80]
+            - columnheader "Grant" [ref=e81]
+            - columnheader "Gross need / month" [ref=e82]
+            - columnheader "Net of solar credit / month" [ref=e83]
+            - columnheader "Net per household" [ref=e84]
+        - rowgroup [ref=e85]:
+          - row [ref=e86]:
+            - cell "No grant" [ref=e87]
+            - cell "0" [ref=e88]
+            - cell "81,237" [ref=e89]
+            - cell "37,240" [ref=e90]
+            - cell "248" [ref=e91]
+          - row [ref=e92]:
+            - cell "PM Surya Ghar CFA only (Rs 18,000/kW)" [ref=e93]
+            - cell "10,80,000" [ref=e94]
+            - cell "66,965" [ref=e95]
+            - cell "22,968" [ref=e96]
+            - cell "153" [ref=e97]
+          - row [ref=e98]:
+            - cell "60% grant (CFA + CSR or DISCOM DSM)" [ref=e99]
+            - cell "27,06,000" [ref=e100]
+            - cell "45,477" [ref=e101]
+            - cell "1,480" [ref=e102]
+            - cell "10" [ref=e103]
+      - heading "Pricing, and a flaw we found in our own design" [level=3] [ref=e104]
+      - paragraph [ref=e105]: "We first priced a flat monthly fee, then ran it against the real MSEDCL LT-I(B) tariff and found it regressive: a flat fee was 68% of the poorest household's electricity bill and 12% of the richest's. A scrupulously fair dispatch rule with a regressive price on top. The fix mirrors the structure the state already uses: a small fixed charge plus a per-unit charge. In the CFA-only case that is Rs 50 fixed plus Rs 3.97 per unit consumed, raising the same Rs 66,965 a month."
+      - table [ref=e107]:
+        - caption [ref=e108]: Per-tier net cost, CFA-only case (Rs / month)
+        - rowgroup [ref=e109]:
+          - row [ref=e110]:
+            - columnheader "Tier" [ref=e111]
+            - columnheader "Units / month" [ref=e112]
+            - columnheader "Fee" [ref=e113]
+            - columnheader "Solar credit" [ref=e114]
+            - columnheader "Net cost / month" [ref=e115]
+            - columnheader "Net as % of bill" [ref=e116]
+        - rowgroup [ref=e117]:
+          - row [ref=e118]:
+            - cell "T1 poorest (bill about Rs 470)" [ref=e119]
+            - cell "48" [ref=e120]
+            - cell "241" [ref=e121]
+            - cell "141" [ref=e122]
+            - cell "100" [ref=e123]
+            - cell "21%" [ref=e124]
+          - row [ref=e125]:
+            - cell "T2 low" [ref=e126]
+            - cell "78" [ref=e127]
+            - cell "360" [ref=e128]
+            - cell "229" [ref=e129]
+            - cell "131" [ref=e130]
+            - cell "20%" [ref=e131]
+          - row [ref=e132]:
+            - cell "T3 middle" [ref=e133]
+            - cell "120" [ref=e134]
+            - cell "527" [ref=e135]
+            - cell "353" [ref=e136]
+            - cell "174" [ref=e137]
+            - cell "16%" [ref=e138]
+          - row [ref=e139]:
+            - cell "T4 upper (bill about Rs 2,639)" [ref=e140]
+            - cell "225" [ref=e141]
+            - cell "944" [ref=e142]
+            - cell "661" [ref=e143]
+            - cell "282" [ref=e144]
+            - cell "11%" [ref=e145]
+      - paragraph [ref=e146]:
+        - text: Under the 60% grant case the net cost is about Rs 10 a household and every tier is close to zero. In the CFA-only case,
+        - strong [ref=e147]: the poorest household pays about Rs 100 a month net
+        - text: for guaranteed lights and fan — new spend, about a fifth of its bill, for a household that today owns at most a Rs 250 rechargeable lamp. Tiering narrows the affordability gap;
+        - strong [ref=e148]: it does not close it. Closing it needs the 60% grant case
+        - text: ", or the utility-led PM Surya Ghar model carrying the solar for sub-100-unit households, which is the pathway we will pursue."
+    - generic [ref=e150]:
+      - heading "What we know we do not know" [level=2] [ref=e151]
+      - list [ref=e152]:
+        - listitem [ref=e153]:
+          - strong [ref=e154]: Legal.
+          - text: Whether a cooperative may retail-sell to its member households without triggering distribution-licensing rules, and whether MERC virtual net metering covers a dispersed feeder cooperative with storage rather than a housing society with solar only. Needs a lawyer, not another search.
+        - listitem [ref=e155]:
+          - strong [ref=e156]: Field truth.
+          - text: Load profiles are simulated, the feeder is an adapted standard case, and the household details in this document are a composite from published survey data, not a visited family. The field interview (15 questions, ethics protocol drafted) is scheduled for Velhe before Stage 2.
+        - listitem [ref=e157]:
+          - strong [ref=e158]: Forecast error.
+          - text: The rolling controller re-solves on real data. Adding multiplicative noise to what the optimiser sees, and reporting how the floor guarantee degrades, is the first Stage 2 code task.
+        - listitem [ref=e159]:
+          - strong [ref=e160]: Load taxonomy.
+          - text: If the borewell pump is not really flexible — an hour's delay means no water in the morning — the guarantee gets more expensive and we will say so. Home enterprises may need a fifth load class.
+        - listitem [ref=e161]:
+          - strong [ref=e162]: Evidence limits.
+          - text: The best randomised evidence on small electricity interventions in rural India (Aklin, Bayer, Harish and Urpelainen,
+          - emphasis [ref=e163]: Science Advances
+          - text: 2017, 1,281 households) found no systematic effect on study time, income or business creation. We therefore claim minutes of light and who gets them, nothing more. Peer-reviewed Maharashtra evidence does link outage frequency to lower facility-birth rates (
+          - emphasis [ref=e164]: BMJ Global Health
+          - text: 2019); we cite it as context, not as an outcome we deliver.
+    - generic [ref=e166]:
+      - heading "Prior art, named before a judge names it" [level=2] [ref=e167]
+      - paragraph [ref=e168]:
+        - text: EcoStruxure Microgrid Advisor and Operation do economic dispatch for a single owner; Feeder Flex is an India last-mile application layer for a community with heterogeneous members, and the contribution is the constraint set, not the optimiser. EU collective self-consumption schemes (France, Austria) use static and dynamic allocation keys to share community generation; they allocate surplus, not scarcity, and none has a critical-load floor. Maharashtra's MSKVY 2.0 solarises agricultural feeders at 7,000 MW scale but adds no storage or dispatch rule, so the 21:00 deficit is untouched. Chopan village in Melghat (MEDA/WISE) is an off-grid lithium micro-grid, not a shared entitlement on an existing feeder.
+        - strong [ref=e169]: No Indian shared-battery entitlement scheme was identified in our research; we do not claim to be first.
+  - contentinfo [ref=e170]:
+    - generic [ref=e171]:
+      - generic [ref=e172]:
+        - generic [ref=e173]:
+          - heading "Team" [level=3] [ref=e174]
+          - paragraph [ref=e175]: "[team name]"
+          - paragraph [ref=e176]: "[member names, institution]"
+        - generic [ref=e177]:
+          - heading "Reproducibility — every number above is the output of a script" [level=3] [ref=e178]
+          - list [ref=e179]:
+            - listitem [ref=e180]:
+              - code [ref=e181]: sim/run_week.py
+              - generic [ref=e182]: 7-day ablation, five dispatch rules
+            - listitem [ref=e183]:
+              - code [ref=e184]: sim/human.py
+              - generic [ref=e185]: Minutes of dark, SAIDI/SAIFI, who pays
+            - listitem [ref=e186]:
+              - code [ref=e187]: sim/foresight.py
+              - generic [ref=e188]: Forecast lookahead required
+            - listitem [ref=e189]:
+              - code [ref=e190]: sim/sweep.py
+              - generic [ref=e191]: Battery-size sweep
+            - listitem [ref=e192]:
+              - code [ref=e193]: sim/cap_sweep.py
+              - generic [ref=e194]: DISCOM import-limit sweep
+            - listitem [ref=e195]:
+              - code [ref=e196]: sim/economics.py
+              - generic [ref=e197]: Capex, opex, financing, per-tier view
+            - listitem [ref=e198]:
+              - code [ref=e199]: bench/bench_v3.py
+              - generic [ref=e200]: LP solve-time benchmark
+            - listitem [ref=e201]:
+              - code [ref=e202]: bench/check2.py
+              - generic [ref=e203]: Binary-safety check, voltage & loss
+      - paragraph [ref=e204]: Idea submission, 4 October 2026.

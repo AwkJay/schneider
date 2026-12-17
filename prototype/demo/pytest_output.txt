@@ -1,0 +1,25 @@
+$ cd backend && ../.venv/bin/python -m pytest -v
+platform linux -- Python 3.14, pytest
+collecting ... collected 19 items
+
+tests/test_engine_api.py::test_economics_matches_reference PASSED        [  5%]
+tests/test_engine_api.py::test_import_never_exceeds_evening_limit_when_managed PASSED [ 10%]
+tests/test_engine_api.py::test_fault_keeps_basic_circuit_logic_and_recovers PASSED [ 15%]
+tests/test_engine_api.py::test_meter_interface PASSED                    [ 21%]
+tests/test_engine_api.py::test_solar_label_switches PASSED               [ 26%]
+tests/test_engine_api.py::test_api_flow PASSED                           [ 31%]
+tests/test_engine_api.py::test_default_preset_is_calibrated PASSED       [ 36%]
+tests/test_headline.py::test_no_battery_178 PASSED                       [ 42%]
+tests/test_headline.py::test_greedy_125_8 PASSED                         [ 47%]
+tests/test_headline.py::test_profit_263_0 PASSED                         [ 52%]
+tests/test_headline.py::test_fair_about_36_32 PASSED                     [ 57%]
+tests/test_headline.py::test_ens_735_to_614 PASSED                       [ 63%]
+tests/test_headline.py::test_dark_minutes_independent_check PASSED       [ 68%]
+tests/test_headline.py::test_fair_floor_holds PASSED                     [ 73%]
+tests/test_headline.py::test_profit_hurts_poorest_more_than_no_battery PASSED [ 78%]
+tests/test_headline.py::test_compare_endpoint_shape PASSED               [ 84%]
+tests/test_headline.py::test_calibration_reproduces_cap PASSED           [ 89%]
+tests/test_headline.py::test_calibrated_no_battery_is_18_min PASSED      [ 94%]
+tests/test_headline.py::test_calibrated_battery_policies_clear_the_gap PASSED [100%]
+
+======================== 19 passed, 1 warning in 25.12s ========================

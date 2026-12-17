@@ -1,0 +1,15 @@
+# Python virtual environments and caches
+venv/
+.venv/
+.venv-demo/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node dependencies and built frontend assets
+node_modules/
+prototype/frontend/dist/
+
+# Large archive and OS artifacts
+schneider_hackathon.zip
+.DS_Store

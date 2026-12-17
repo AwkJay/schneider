@@ -1,0 +1,66 @@
+- generic [ref=e1]:
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - generic [ref=e4]: Feeder Flex
+      - generic [ref=e5]: "Simulated feeder: 150 homes"
+      - generic [ref=e6]: "Meters: simulated"
+      - generic [ref=e7]: "Solar: simulated"
+      - generic "Dark minutes = unmet basic-load energy divided by the tier's mean basic evening draw. The Phase 1 reference script divides by an extra factor of 4, so its figures are 4x smaller. Both are returned (dark_min and dark_min_ref)." [ref=e8]:
+        - text: Dark-minute basis
+        - combobox "Dark-minute basis" [ref=e9]:
+          - option "Corrected" [selected]
+          - option "Phase 1 reference"
+    - navigation [ref=e10]:
+      - button "DISCOM view" [ref=e11] [cursor=pointer]
+      - button "Co-op operator" [ref=e12] [cursor=pointer]
+      - button "Household app" [active] [ref=e13] [cursor=pointer]
+      - button "Compare" [ref=e14] [cursor=pointer]
+    - main [ref=e15]:
+      - generic [ref=e61]:
+        - generic [ref=e62]:
+          - generic [ref=e63]:
+            - text: House number (0 to 149)
+            - spinbutton "House number (0 to 149)" [ref=e64]: "5"
+          - generic [ref=e65]: T1 poorest. The phone shows what this household would see.
+        - generic [ref=e66]:
+          - generic [ref=e67]:
+            - strong [ref=e68]: फीडर फ्लेक्स
+            - generic [ref=e69]:
+              - button "English" [ref=e70] [cursor=pointer]
+              - button "मराठी" [ref=e71] [cursor=pointer]
+          - generic [ref=e72]:
+            - generic [ref=e73]: सिम्युलेटेड घर ५ , Day 1 20:00
+            - generic [ref=e74]:
+              - heading "आजचा मूलभूत वीजपुरवठा" [level=3] [ref=e75]
+              - generic [ref=e76]: १००%
+              - generic [ref=e79]: दिवे, पंखा, मोबाइल चार्जिंग, फ्रीज
+              - generic [ref=e80]: "हमी: दररोज किमान ९५%. आजची हमी आतापर्यंत पाळली आहे."
+              - generic [ref=e81]: एक मोठे उपकरण उशिरा चालवले जात आहे
+            - generic [ref=e82]:
+              - heading "तुमची बॅटरी शिल्लक" [level=3] [ref=e83]
+              - generic [ref=e84]: ०.०६ kWh
+              - generic [ref=e85]: पैकी ०.०७ kWh
+            - generic [ref=e86]:
+              - heading "या महिन्याच्या बिलाचा अंदाज" [level=3] [ref=e87]
+              - table [ref=e88]:
+                - rowgroup [ref=e89]:
+                  - row [ref=e90]:
+                    - cell "४८ युनिट" [ref=e91]
+                    - cell "₹ २४१" [ref=e92]
+                  - row [ref=e93]:
+                    - cell "सेवा शुल्क (₹५० + ₹३.९७/युनिट)" [ref=e94]
+                    - cell [ref=e95]
+                  - row [ref=e96]:
+                    - cell "सौर सवलत" [ref=e97]
+                    - cell "- ₹ १४१" [ref=e98]
+                  - row [ref=e99]:
+                    - cell [ref=e100]:
+                      - strong [ref=e101]: तुम्ही द्यायची रक्कम
+                    - cell [ref=e102]:
+                      - strong [ref=e103]: ₹ १००
+              - generic [ref=e104]: शुल्क ५० रुपये अधिक प्रति युनिट ३.९७ रुपये. यासाठी व्हर्च्युअल नेट मीटरिंग आणि पीएम सूर्य घर अनुदान लागेल.
+            - generic [ref=e105]:
+              - heading "सूचना" [level=3] [ref=e106]
+              - generic [ref=e107]: अजून कोणतीही सूचना नाही
+            - generic [ref=e108]: ही सिम्युलेटेड माहिती आहे. खरे घर नाही.
+  - generic [aria-hidden] [ref=e109]: "25"

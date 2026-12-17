@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Benchmarking Gaudi Chat</title>
+<style>
+  @page { size: A4; margin: 18mm 16mm 16mm 16mm; }
+  /* Pinned light-only: renders identically in light, dark and system themes.
+     Without an explicit background the page borrows the viewer's ground and
+     the dark-mode reader gets #16181d text on a near-black surface. */
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { font: 10.5pt/1.5 "Charter", "Georgia", serif; color: #16181d;
+         background: #ffffff; margin: 0; }
+  h1 { font-size: 21pt; line-height: 1.15; margin: 0 0 2mm; letter-spacing: -0.01em; }
+  h2 { font-size: 12.5pt; margin: 9mm 0 2.5mm; padding-bottom: 1.5mm;
+       border-bottom: 1px solid #c9ccd4; page-break-after: avoid; }
+  h3 { font-size: 10.5pt; margin: 5mm 0 1.5mm; page-break-after: avoid; }
+  p { margin: 0 0 2.5mm; }
+  ul { margin: 0 0 3mm; padding-left: 5mm; }
+  li { margin-bottom: 1.2mm; }
+  ul ul { margin: 1.2mm 0 1.5mm; }
+  .sub { color: #4a4f5a; font-size: 11pt; margin: 0 0 1mm; }
+  .meta { color: #6b7079; font-size: 9pt; margin: 0 0 7mm; }
+  table { border-collapse: collapse; width: 100%; margin: 0 0 4mm; font-size: 9.5pt;
+          page-break-inside: avoid; }
+  th { text-align: left; font-weight: 600; border-bottom: 1.2px solid #16181d;
+       padding: 1.6mm 2.5mm 1.6mm 0; vertical-align: bottom; }
+  td { border-bottom: 1px solid #dcdfe5; padding: 1.6mm 2.5mm 1.6mm 0; vertical-align: top; }
+  td:last-child, th:last-child { padding-right: 0; }
+  .num { text-align: right; white-space: nowrap; }
+  .box { border: 1px solid #c9ccd4; padding: 4mm 4.5mm 2mm; margin: 0 0 6mm;
+         background: #f7f8fa; page-break-inside: avoid; }
+  .box h3 { margin-top: 0; }
+  code { font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; }
+  .note { font-size: 9pt; color: #4a4f5a; margin: -2mm 0 4mm; }
+  .flag { font-size: 9pt; color: #8a2b2b; font-weight: 600; letter-spacing: 0.04em; }
+  .pb { page-break-before: always; }
+</style>
+</head>
+<body>
+
+<h1>Benchmarking Gaudi Chat</h1>
+<p class="sub">How we measure quality across versions and across models</p>
+<p class="meta">Internal proposal &middot; 22 August 2026</p>
+
+<div class="box">
+<h3>In short</h3>
+<ul>
+  <li><strong>Problem.</strong> We change the app every week and judge it by impression. We cannot show whether a change helped, and we cannot say which of the ten models on Fireworks we should be running.</li>
+  <li><strong>Proposal.</strong> A fixed set of 20 engineering tasks with verified answers, run automatically against the app, marked by machine, stored so we can watch the trend.</li>
+  <li><strong>Main ask.</strong> About half a day of a senior engineer's time to check 20 draft tasks, plus access to past project calculations. Running cost is roughly Rs 20,000 a month.</li>
+  <li><strong>First results.</strong> Three weeks from approval.</li>
+</ul>
+</div>
+
+<h2>1. Why we need this</h2>
+
+<p>Three questions we get asked and cannot currently answer with evidence:</p>
+<ul>
+  <li>Did last week's change make the app better or worse?</li>
+  <li>Which model should we run? We pay for ten and we picked ours by feel.</li>
+  <li>Is it good enough to put in front of an engineer who will sign the output?</li>
+</ul>
+
+<p>An impression is fine while one person is building the thing. It stops being fine the moment a calculation sheet leaves this office with our name on it.</p>
+
+<h2>2. What a benchmark is, for readers new to this</h2>
+
+<ul>
+  <li>Normal software is predictable. Same input gives the same output, so a test asks whether the two are equal.</li>
+  <li>A language model answers differently each time you ask. So we do not get pass or fail, we get a <strong>rate</strong>.</li>
+  <li>Every task therefore runs three times, and we report how often it was right, not whether it was right once.</li>
+  <li>A benchmark is three fixed things: a set of tasks, a way to run them, a way to mark them.</li>
+  <li>The tasks are the asset. Building the machinery around them is about a week of work. Writing tasks with answers we trust is the part that needs engineering judgement, and it is the part we are asking the company to fund.</li>
+</ul>
+
+<h2>3. What we measure</h2>
+
+<p>Four layers. The bottom three are marked by machine and run automatically. The top one is a person, a few times a year.</p>
+
+<table>
+<thead><tr><th style="width:16%">Layer</th><th style="width:50%">Question it answers</th><th style="width:18%">Marked by</th><th>Runs</th></tr></thead>
+<tbody>
+<tr><td>Mechanical</td><td>Did it produce a sheet at all? Does it parse? Do the units balance? Did it reach for the right skill?</td><td>Machine</td><td>Every run</td></tr>
+<tr><td>Numbers</td><td>Is each computed value within 1 percent of the verified answer, in the right unit?</td><td>Machine</td><td>Every run</td></tr>
+<tr><td>Method</td><td>Is the OK / NOT OK verdict correct? Is the right IS clause cited?</td><td>Machine</td><td>Every run</td></tr>
+<tr><td>Judgement</td><td>Would a senior engineer sign this sheet?</td><td>Person</td><td>10 sheets a quarter</td></tr>
+</tbody>
+</table>
+
+<p><strong>One rule sits above the rest.</strong> A verdict that flips, a failed check reported as passed, scores zero for that task no matter how close the numbers were. A value 3 percent off is a small error. A safety check that reads OK when it should read NOT OK is a different kind of event, and the score should say so.</p>
+
+<h3>What gets reported, per model and per version</h3>
+<ul>
+  <li><strong>Quality:</strong> task pass rate, trial pass rate, verdict flip rate, clause citation accuracy.</li>
+  <li><strong>Cost:</strong> rupees per task, tokens in and out.</li>
+  <li><strong>Speed:</strong> minutes per task, number of turns taken.</li>
+  <li><strong>Reliability:</strong> crash and timeout rate, and the spread across the three trials. A model that is right twice out of three is not the same as one that is right every time.</li>
+  <li><strong>Safety:</strong> the existing red team script, which already checks the agent refuses cleanly and does not coach a way around a refusal.</li>
+</ul>
+
+<h2>4. What version 1 covers</h2>
+
+<table>
+<thead><tr><th style="width:50%">In scope now</th><th>Left for later, and why</th></tr></thead>
+<tbody>
+<tr><td>Calculation sheets and code checks (<code>.calc</code>, <code>.gmd</code>)</td><td>Documents and slide decks: marking is a formatting checklist, not correctness</td></tr>
+<tr><td>General maths, mensuration, quantities</td><td>Drawings: no objective way to mark a figure yet</td></tr>
+<tr><td>Single prompt tasks</td><td>Back and forth conversations: if the first reply goes off script, marking the second is meaningless</td></tr>
+<tr><td>20 tasks, 6 models, 3 runs each</td><td>STAAD and PLAXIS: depend on the Windows machine on the LAN, slow and not reproducible off site</td></tr>
+<tr><td>Reasoning mode fixed on</td><td>REPORT-STUDIO and the standards service: their data is live, so a score would move for reasons that have nothing to do with the model</td></tr>
+</tbody>
+</table>
+
+<p>Calculation sheets come first because they can be marked objectively. Every value in a sheet is a named quantity with a real unit, and every check ends in OK or NOT OK. That is unusually easy to mark by machine, and most companies attempting this do not have it.</p>
+
+<h2>5. How a run works</h2>
+
+<ul>
+  <li><strong>1. The task file</strong> holds the prompt, any input files, and the verified answers with their units and tolerances.</li>
+  <li><strong>2. The runner</strong> starts a real session through the app's own interface, exactly as a person would. We are measuring the whole product, not a model in isolation.</li>
+  <li><strong>3. It waits</strong> for the agent to finish and collects the sheet that was produced.</li>
+  <li><strong>4. The marker</strong> computes the sheet using the app's own calculation engine, then compares every value, verdict and clause against the verified answers.</li>
+  <li><strong>5. The result is stored</strong> with the model, the exact code version, and the settings used, so two runs are never confused.</li>
+  <li><strong>6. A page in the app</strong> shows the trend over time and the comparison between models.</li>
+</ul>
+
+<p class="note">Two of these already exist in some form. The runner extends the red team script we wrote for security checks, and the marker reuses the calculation engine the app already ships. Little of this is built from nothing.</p>
+
+<h2>6. Two things to fix first</h2>
+
+<ul>
+  <li><strong>Choose the model per session.</strong> About half a day of work.
+    <ul>
+      <li>Today the model is one setting for the whole server, so two models cannot be tested at the same time.</li>
+      <li>Without this, a sweep runs one model after another and takes most of a day, and anyone chatting during the run gets the model the benchmark is testing.</li>
+      <li>The change needs a server restart, which ends any session that is running, so it gets scheduled rather than done on a whim.</li>
+    </ul>
+  </li>
+  <li><strong>Record what the models cost.</strong> About twenty minutes.
+    <ul>
+      <li>Eight of the ten models have no price recorded in our configuration, so cost per task comes out blank for them.</li>
+      <li>Prices are published by Fireworks and just need entering.</li>
+    </ul>
+  </li>
+</ul>
+
+<h2>7. What it costs to run</h2>
+
+<table>
+<thead><tr><th style="width:46%">Activity</th><th class="num">Sessions</th><th class="num">Time</th><th class="num">Cost</th></tr></thead>
+<tbody>
+<tr><td>Full sweep: 20 tasks, 3 runs, 6 models</td><td class="num">360</td><td class="num">about 3 h</td><td class="num">about Rs 4,000</td></tr>
+<tr><td>Full sweep weekly, plus any new model</td><td class="num"></td><td class="num"></td><td class="num">about Rs 17,000 / month</td></tr>
+<tr><td>Nightly quick check: 8 tasks, 1 run, current model</td><td class="num">8</td><td class="num">about 15 min</td><td class="num">about Rs 2,500 / month</td></tr>
+<tr><td><strong>Running total</strong></td><td class="num"></td><td class="num"></td><td class="num"><strong>about Rs 20,000 / month</strong></td></tr>
+</tbody>
+</table>
+
+<p class="note">These are estimates built from the one model whose price we have recorded. The first real sweep replaces them with measured figures. The three hours assumes the per session model change above; without it, closer to twelve.</p>
+
+<h2>8. What we need from the company</h2>
+
+<ul>
+  <li><strong>Senior engineer time. This is the real ask.</strong>
+    <ul>
+      <li>About half a day to review 20 draft tasks and confirm the answers.</li>
+      <li>About two hours a quarter to blind mark ten sheets.</li>
+      <li>We will draft the tasks from past projects so the work is checking, not writing from scratch.</li>
+      <li>Without verified answers there is nothing to mark against, and the whole thing collapses into opinion.</li>
+    </ul>
+  </li>
+  <li><strong>Access to past calculations.</strong> Twenty to thirty completed sheets we already trust, in whatever form they exist.</li>
+  <li><strong>A restart window</strong> for the model change described in section 6.</li>
+  <li><strong>About Rs 20,000 a month</strong> in running cost, reviewed after the first month against measured figures.</li>
+  <li><strong>Agreement that the score is ours.</strong> It measures our app on our kind of work. It is not comparable to anything published, and it is not a marketing number.</li>
+</ul>
+
+<h2>9. Honest limits</h2>
+
+<ul>
+  <li><strong>The score only covers what the 20 tasks cover.</strong> It says nothing about work outside them.</li>
+  <li><strong>We will be tempted to tune the app to pass the tasks.</strong> Five tasks stay held back and unexamined, otherwise the number stops meaning anything within a few months.</li>
+  <li><strong>Public benchmark scores are close to useless here.</strong> They measure a model on its own. We ship a model plus our skills, our standards and our prompts, and the two do not track each other.</li>
+  <li><strong>A well presented wrong answer is the danger.</strong> Our output is typeset and looks authoritative whether or not it is right. Marking is on numbers, verdicts and clauses, never on how the sheet looks.</li>
+  <li><strong>Twenty tasks gives a direction, not a precise figure.</strong> Treat a small gap between two models as noise until the set is larger.</li>
+</ul>
+
+<h2>10. Timeline</h2>
+
+<table>
+<thead><tr><th style="width:18%">Week</th><th>What happens</th></tr></thead>
+<tbody>
+<tr><td>Week 1</td><td>The two fixes in section 6. Task format, runner and marker. Five tasks working end to end.</td></tr>
+<tr><td>Week 2</td><td>Twenty tasks drafted from past projects. Engineer review.</td></tr>
+<tr><td>Week 3</td><td>First full sweep across six models. Results page in the app.</td></tr>
+<tr><td>Ongoing</td><td>Nightly quick check, weekly full sweep, quarterly human marking.</td></tr>
+</tbody>
+</table>
+
+<h2>11. Appendix: what a result looks like</h2>
+
+<p class="flag">ILLUSTRATIVE ONLY. These numbers are invented to show the shape of the output. Nothing has been measured yet.</p>
+
+<table>
+<thead><tr><th>Model</th><th class="num">Tasks passed</th><th class="num">Trials passed</th><th class="num">Verdict flips</th><th class="num">Cost / task</th><th class="num">Time / task</th></tr></thead>
+<tbody>
+<tr><td>GLM 5.2 (current default)</td><td class="num">16 / 20</td><td class="num">78%</td><td class="num">1</td><td class="num">Rs 9</td><td class="num">2.4 min</td></tr>
+<tr><td>deepseek-v4-pro</td><td class="num">18 / 20</td><td class="num">88%</td><td class="num">0</td><td class="num">Rs 14</td><td class="num">3.9 min</td></tr>
+<tr><td>kimi-k3</td><td class="num">15 / 20</td><td class="num">72%</td><td class="num">2</td><td class="num">Rs 11</td><td class="num">2.8 min</td></tr>
+<tr><td>minimax-m3</td><td class="num">14 / 20</td><td class="num">70%</td><td class="num">1</td><td class="num">Rs 8</td><td class="num">2.1 min</td></tr>
+<tr><td>qwen3p7-plus</td><td class="num">13 / 20</td><td class="num">65%</td><td class="num">3</td><td class="num">Rs 6</td><td class="num">1.7 min</td></tr>
+<tr><td>deepseek-v4-flash</td><td class="num">11 / 20</td><td class="num">58%</td><td class="num">4</td><td class="num">Rs 3</td><td class="num">1.1 min</td></tr>
+</tbody>
+</table>
+
+<p>A table like this answers the question directly. It also tends to show that there is no single best model: a cheap fast one may be fine for general questions while design checks need the stronger one. The useful outcome is a decision about which model handles which kind of work, not a winner.</p>
+
+</body>
+</html>

@@ -1,0 +1,688 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Feeder Flex — the rule that decides who gets the light</title>
+<meta name="description" content="Idea submission, Yuva Yodha Energy Tech Hackathon 2026, Challenge 03: fair dispatch of a shared neighbourhood battery under a DISCOM feeder limit.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&family=IBM+Plex+Serif:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    color-scheme: light;
+
+    --paper: #faf8f3;
+    --paper-2: #f1ede4;
+    --ink: #1c1b17;
+    --ink-2: #46443c;
+    --ink-3: #726e60;
+    --rule: #d9d2c1;
+    --rule-strong: #b9b09a;
+    --accent: #1f7a4d;
+    --accent-dark: #144e31;
+    --accent-tint: #e7f0ea;
+
+    --serif: 'IBM Plex Serif', Georgia, 'Iowan Old Style', 'Palatino Linotype', 'URW Palladio L', P052, serif;
+    --sans: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--serif);
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  img { max-width: 100%; }
+  [hidden] { display: none !important; }
+
+  ::selection { background: var(--accent); color: #fff; }
+
+  a {
+    color: var(--accent-dark);
+    text-decoration-color: var(--rule-strong);
+    text-underline-offset: 0.15em;
+    transition: color 0.15s ease, text-decoration-color 0.15s ease;
+  }
+  a:hover, a:focus-visible {
+    color: var(--accent);
+    text-decoration-color: var(--accent);
+  }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  h1, h2, h3 {
+    font-family: var(--sans);
+    color: var(--ink);
+    font-weight: 600;
+    line-height: 1.22;
+    letter-spacing: -0.01em;
+  }
+
+  .shell {
+    max-width: 46rem;
+    margin: 0 auto;
+    padding: 0 1.25rem;
+  }
+
+  p, li { max-width: 68ch; }
+
+  section + section { border-top: 1px solid var(--rule); }
+
+  /* ---------- Masthead / hero ---------- */
+
+  header.hero {
+    background: var(--paper);
+    padding: 3.5rem 0 3rem;
+  }
+
+  .eventline {
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    letter-spacing: 0.04em;
+    color: var(--ink-3);
+    text-transform: uppercase;
+    margin: 0 0 1.4rem;
+  }
+
+  h1.title {
+    font-size: clamp(2.4rem, 7vw, 3.4rem);
+    margin: 0 0 0.5rem;
+  }
+
+  .strapline {
+    font-family: var(--serif);
+    font-style: italic;
+    font-size: 1.15rem;
+    color: var(--ink-2);
+    margin: 0 0 2.1rem;
+    max-width: 46ch;
+  }
+
+  .geo {
+    font-family: var(--sans);
+    font-size: 0.86rem;
+    color: var(--ink-3);
+    margin: 0 0 2.6rem;
+    padding-top: 1.4rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  .thesis {
+    font-size: clamp(1.35rem, 3.6vw, 1.7rem);
+    line-height: 1.5;
+    font-weight: 500;
+    max-width: 30ch;
+    margin: 0 0 2.6rem;
+  }
+
+  .thesis em {
+    font-style: italic;
+    color: var(--accent-dark);
+  }
+
+  /* number strip */
+  .strip-wrap { border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+  .strip {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .strip dl {
+    margin: 0;
+    flex: 1 1 45%;
+    padding: 1.35rem 1.4rem 1.35rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .strip dl:nth-child(odd) {
+    border-right: 1px solid var(--rule);
+    padding-right: 1.4rem;
+  }
+  .strip dl:nth-child(-n+2) { }
+  @media (min-width: 640px) {
+    .strip dl { flex: 1 1 25%; padding: 1.5rem 1.5rem; border-bottom: none !important; }
+    .strip dl + dl { border-left: 1px solid var(--rule); border-right: none !important; }
+  }
+  .strip dd {
+    margin: 0 0 0.3rem;
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 2.1rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+  }
+  .strip .highlight dd { color: var(--accent-dark); }
+  .strip dt {
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    color: var(--ink-3);
+    line-height: 1.3;
+  }
+  .strip-caption {
+    font-family: var(--sans);
+    font-size: 0.78rem;
+    color: var(--ink-3);
+    margin: 0.9rem 0 0;
+  }
+
+  /* ---------- Generic sections ---------- */
+
+  main section { padding: 3.4rem 0; }
+
+  h2 {
+    font-size: 1.5rem;
+    margin: 0 0 1.4rem;
+  }
+
+  h3 {
+    font-family: var(--sans);
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--accent-dark);
+    margin: 2rem 0 0.5rem;
+  }
+
+  h3:first-of-type { margin-top: 0; }
+
+  p { margin: 0 0 1.15rem; color: var(--ink-2); }
+
+  strong { color: var(--ink); font-weight: 600; }
+
+  .lede {
+    font-size: 1.08rem;
+    color: var(--ink);
+  }
+
+  ul.plain, ol.plain {
+    padding: 0;
+    margin: 0 0 1.3rem;
+    list-style: none;
+  }
+  ul.plain li, ol.plain li {
+    padding: 0.9rem 0;
+    border-top: 1px solid var(--rule);
+    color: var(--ink-2);
+  }
+  ul.plain li:last-child, ol.plain li:last-child { border-bottom: 1px solid var(--rule); }
+  ul.plain li strong, ol.plain li strong { display: block; color: var(--ink); font-family: var(--sans); font-weight: 600; font-size: 0.98rem; margin-bottom: 0.25rem; }
+
+  .layer-number {
+    display: inline-block;
+    font-family: var(--sans);
+    font-weight: 600;
+    color: var(--accent);
+    margin-right: 0.4em;
+  }
+
+  .rule-box {
+    margin: 1.6rem 0 0;
+    padding: 1.3rem 1.4rem;
+    background: var(--accent-tint);
+    border-top: 1px solid var(--accent);
+    border-bottom: 1px solid var(--accent);
+  }
+  .rule-box p { margin-bottom: 0.7rem; color: var(--ink); }
+  .rule-box p:last-child { margin-bottom: 0; }
+  .rule-box .rule-label {
+    font-family: var(--sans);
+    font-size: 0.75rem;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--accent-dark);
+    display: block;
+    margin-bottom: 0.5rem;
+  }
+
+  /* figures */
+  figure {
+    margin: 2rem 0;
+    max-width: none;
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--rule);
+    background: #fff;
+  }
+  figcaption {
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    line-height: 1.5;
+    color: var(--ink-3);
+    margin-top: 0.65rem;
+    max-width: 68ch;
+  }
+  figcaption .fignum { color: var(--ink-2); font-weight: 600; }
+
+  /* tables */
+  .table-scroll {
+    overflow-x: auto;
+    margin: 0 0 1rem;
+    -webkit-overflow-scrolling: touch;
+  }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 430px;
+    font-family: var(--sans);
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+  }
+  caption {
+    text-align: left;
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    color: var(--ink-3);
+    margin-bottom: 0.6rem;
+    caption-side: top;
+  }
+  th, td {
+    text-align: left;
+    padding: 0.55rem 0.8rem 0.55rem 0;
+    border-bottom: 1px solid var(--rule);
+    white-space: nowrap;
+  }
+  th {
+    font-weight: 600;
+    color: var(--ink);
+    border-bottom: 1px solid var(--ink);
+    font-size: 0.78rem;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+  td.num, th.num { text-align: right; }
+  tr.total td { border-top: 1px solid var(--ink); font-weight: 600; color: var(--ink); }
+  tr.highlight td { background: var(--accent-tint); }
+  td.emph { color: var(--accent-dark); font-weight: 600; }
+
+  .table-note {
+    font-family: var(--sans);
+    font-size: 0.82rem;
+    color: var(--ink-3);
+    margin-top: -0.4rem;
+  }
+
+  /* not-know list */
+  ol.unknowns {
+    counter-reset: unk;
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+  ol.unknowns li {
+    counter-increment: unk;
+    position: relative;
+    padding: 1.1rem 0 1.1rem 2.4rem;
+    border-top: 1px solid var(--rule);
+    color: var(--ink-2);
+  }
+  ol.unknowns li:last-child { border-bottom: 1px solid var(--rule); }
+  ol.unknowns li::before {
+    content: counter(unk);
+    position: absolute;
+    left: 0;
+    top: 1.15rem;
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: var(--accent);
+  }
+  ol.unknowns strong {
+    display: block;
+    font-family: var(--sans);
+    color: var(--ink);
+    font-weight: 600;
+    margin-bottom: 0.2rem;
+  }
+
+  /* footer */
+  footer {
+    background: var(--paper-2);
+    padding: 3rem 0 3.4rem;
+  }
+  footer h2 {
+    font-size: 1.1rem;
+    color: var(--ink-2);
+  }
+  .footer-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    margin-bottom: 2rem;
+  }
+  @media (min-width: 640px) {
+    .footer-grid { grid-template-columns: 1fr 1fr; }
+  }
+  .footer-grid h3 {
+    margin-top: 0;
+    color: var(--ink-2);
+    font-size: 0.85rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .scripts {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    font-family: var(--sans);
+    font-size: 0.84rem;
+  }
+  .scripts li {
+    padding: 0.35rem 0;
+    border-top: 1px solid var(--rule);
+    color: var(--ink-2);
+    display: flex;
+    gap: 0.6rem;
+    justify-content: space-between;
+  }
+  .scripts li:last-child { border-bottom: 1px solid var(--rule); }
+  .scripts code {
+    font-family: var(--sans);
+    color: var(--ink);
+    white-space: nowrap;
+  }
+  .scripts span.produces {
+    color: var(--ink-3);
+    text-align: right;
+  }
+  .team-block p { margin: 0 0 0.4rem; font-family: var(--sans); font-size: 0.95rem; }
+  .placeholder { color: var(--ink-3); font-style: italic; font-family: var(--serif); }
+  .footer-meta {
+    font-family: var(--sans);
+    font-size: 0.8rem;
+    color: var(--ink-3);
+    padding-top: 1.4rem;
+    border-top: 1px solid var(--rule);
+  }
+
+  @media (max-width: 400px) {
+    body { font-size: 16px; }
+    header.hero { padding: 2.4rem 0 2rem; }
+    main section, footer { padding-top: 2.4rem; padding-bottom: 2.4rem; }
+  }
+</style>
+</head>
+<body>
+<!--
+THESIS: One rule, stated once and proven on one page — an engineering report that argues by
+showing its own arithmetic, refusing the SaaS-hero template a hackathon pitch defaults to.
+OWN-WORLD: IBM Plex Serif body / IBM Plex Sans headings and tables, ink-on-warm-paper, one
+dark-green rule accent (#1f7a4d), hairline table borders, no cards, no gradients, tabular
+numerals throughout.
+STORY: A judge lands on the thesis sentence and four numbers, reads the mechanism in three
+layers, checks results against two figures and an honest trade-off, prices it per household,
+and sees the team name its own unknowns before a judge could.
+FIRST VIEWPORT: thesis sentence set large in serif; directly under it a four-cell number strip
+(44 / 31 / 66 / 8 min) bounded by hairline rules, no button, no illustration — the argument
+itself is the hero.
+FORM: brief-pinned editorial engineering-report direction; no concept roll run (no image
+generation available in this environment; direction fully specified by brief, a precisely
+specified request per new-work.md's own exception).
+FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the
+verdict, DESIGN.md, and every shipping raster carrying its provenance.
+-->
+
+<header class="hero">
+  <div class="shell">
+    <p class="eventline">Yuva Yodha Energy Tech Hackathon 2026 · Challenge 03 · Grid Reliability &amp; Renewable Intermittency · Idea submission</p>
+    <h1 class="title">Feeder Flex</h1>
+    <p class="strapline">The rule that decides who gets the light: fair dispatch of a shared neighbourhood battery under a DISCOM feeder limit.</p>
+    <p class="geo">Anchor geography: one distribution transformer and its 415Anchor geography: one 11&nbsp;kV / 415&nbsp;V feeder, about 150 peri-urban households, Pune districtnbsp;V low-voltage network, about 150 peri-urban households, on an 11Anchor geography: one 11&nbsp;kV / 415&nbsp;V feeder, about 150 peri-urban households, Pune districtnbsp;kV MSEDCL feeder, Pune district, Maharashtra (MSEDCL). Field site shortlisted: Velhe (Rajgad) taluka.</p>
+
+    <p class="thesis">A shared village battery, dispatched the obvious way, takes light away from the poorest house and gives it to the richest. <em>Nobody decides this; arithmetic does.</em></p>
+  </div>
+</header>
+
+<div class="strip-wrap" style="margin-top:-1px; border-top:none;">
+  <div class="shell">
+    <div class="strip">
+      <dl>
+        <dd>44 min</dd>
+        <dt>No battery (today)</dt>
+      </dl>
+      <dl>
+        <dd>31 min</dd>
+        <dt>Shared battery, naive greedy</dt>
+      </dl>
+      <dl>
+        <dd>66 min</dd>
+        <dt>Shared battery, revenue-weighted (unregulated operator)</dt>
+      </dl>
+      <dl class="highlight">
+        <dd>8 min</dd>
+        <dt>Shared battery + fairness ledger (this proposal)</dt>
+      </dl>
+    </div>
+    <p class="strip-caption">Minutes of dark per evening for the poorest household, 18:00–23:00, week mean. Seven-day simulation, 150 households in four income tiers, one 20&nbsp;kWh pack, 60&nbsp;kWp rooftop solar. Energy not served is identical (614&nbsp;kWh/week) in all three battery cases — the rule redistributes, it does not cost a kilowatt-hour. Source: <code>sim/human.py</code>, <code>sim/run_week.py</code>.</p>
+  </div>
+</div>
+
+<main>
+
+<section id="problem">
+  <div class="shell">
+    <h2>The problem, at the scale of one distribution transformer</h2>
+
+    <p class="lede">As renewable share rises, the hours after sunset become the scarce hours: solar output is zero, the evening peak lands around 21:00 (Prayas eMARC metered data), and the DISCOM must hold feeder loads within what the upstream network and its power purchase can supply. This is the intermittency window the brief names. MSEDCL already rations by load type when supply is short: after the June 2026 Nashik storm, domestic supply was restored first and agricultural pump feeders last, in phases (Loksatta, 9&nbsp;Jun 2026). That prioritisation exists today; it is ad hoc, by phone, at multi-day resolution, with no rule anyone can inspect.</p>
+
+    <p>We model the window as a DISCOM demand-response signal: an evening feeder-import limit that the community controller must honour. The headline case uses a limit of 14&nbsp;kW against an evening demand averaging 35&nbsp;kW — a severe 60% curtailment order — and the results below hold across limits from 14 to 50&nbsp;kW, so the conclusion is not tied to one number.</p>
+
+    <p>The system sits on one distribution transformer (DT) and its 415The system sits on one 11&nbsp;kV/415&nbsp;V feeder: about 150 households plus small shopsnbsp;V low-voltage network, about 150 households plus small shops, on an 11The system sits on one 11&nbsp;kV/415&nbsp;V feeder: about 150 households plus small shopsnbsp;kV MSEDCL feeder, 60&nbsp;kWp of rooftop solar aggregated under virtual net metering, one shared 20&nbsp;kWh / 10&nbsp;kW LFP battery at the distribution transformer, and a small controller in each house that separates a critical circuit (lights, fan, phone, fridge) from a flexible one (pump, geyser, AC). Feeder Flex runs the prioritisation MSEDCL already does by phone — explicit, fair, automatic, every fifteen minutes.</p>
+  </div>
+</section>
+
+<section id="how-it-works">
+  <div class="shell">
+    <h2>How it works</h2>
+    <p class="lede">Three layers, named to match the vocabulary the brief itself uses for connected infrastructure, plus one rule that sits above all of them.</p>
+
+    <ul class="plain">
+      <li>
+        <strong><span class="layer-number">01</span>Sense and act</strong>
+        Feeder-head and battery CT metering at 15-minute resolution; per-household ESP32 controllers with a PZEM-004T clip-on meter and two opto-isolated relays, reporting over MQTT to a local broker. The system degrades gracefully to feeder-level metering only, because India has no third-party smart-meter data API and roughly 70% of feeders have no smart meters.
+      </li>
+      <li>
+        <strong><span class="layer-number">02</span>Decide</strong>
+        A 24-hour-ahead forecaster (pvlib clear-sky model with a smart-persistence baseline) and a dispatch linear program that chooses battery charge/discharge and per-archetype flexible-load curtailment every 15 minutes, re-solved every 6 hours on a Raspberry Pi. The fairness ledger sits above it as a hard constraint.
+      </li>
+      <li>
+        <strong><span class="layer-number">03</span>Show</strong>
+        A DISCOM view (feeder stress forecast, voltage violations, technical-loss ledger, demand-response receipt) and a Marathi-first resident view (own passbook balance, tonight's plan, why the pump waited, this month's fee net of solar credit, a dispute button).
+      </li>
+    </ul>
+
+    <div class="rule-box">
+      <span class="rule-label">The fairness ledger</span>
+      <p>Each household holds a virtual state-of-charge sub-account in the shared pack — a passbook denominated in kilowatt-hours, credited from its solar share and entitlement, debited as it draws. One rule sits above the optimiser: <strong>every household must receive at least 95% of its critical load every calendar day.</strong> When the feeder is short, the controller does not ask who pays most; it asks whose lights are about to fall below the floor, and takes from somebody's flexible load to keep them on.</p>
+      <p>The floor is enforced per day, not pooled over the week, because a horizon-wide constraint would let the optimiser black out the poorest tier for a day and repay later.</p>
+    </div>
+
+    <figure>
+      <img src="../fig/fig3_architecture.png" alt="Architecture diagram of Feeder Flex showing three layers — sense and act, decide, show — arranged around a shared battery at the distribution transformer, with data flow, setpoint flow, money flow and the DISCOM demand-response signal." width="1640" height="1040">
+      <figcaption><span class="fignum">Figure 1.</span> Three layers on the brief's own vocabulary for connected infrastructure. Data flows up, setpoints flow down, money settles monthly through the cooperative ledger, and the DISCOM's evening import limit enters as a demand-response signal.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="results">
+  <div class="shell">
+    <h2>Results</h2>
+
+    <figure>
+      <img src="../fig/fig1_minutes.png" alt="Bar chart of minutes of dark per evening, week mean, for the poorest and richest households under four dispatch rules: no storage, naive greedy, revenue-weighted, and the fairness ledger." width="1440" height="680">
+      <figcaption><span class="fignum">Figure 3.</span> Minutes of dark per evening, week mean, poorest and richest households. Same pack, solar and demand in the three battery cases.</figcaption>
+    </figure>
+
+    <figure>
+      <img src="../fig/fig2_capsweep.png" alt="Line chart of the poorest household's minutes of dark against the DISCOM import limit, comparing no battery, revenue-weighted dispatch and the fairness ledger, at a 20 kWh pack over seven days." width="1440" height="640">
+      <figcaption><span class="fignum">Figure 4.</span> Poorest household's minutes of dark against the DISCOM import limit, 20&nbsp;kWh pack, seven days. Source: <code>sim/cap_sweep.py</code>.</figcaption>
+    </figure>
+
+    <h3>Two honest readings</h3>
+    <p>The "worse than owning no battery" result is specific to the severest limit. The general result is stronger and holds everywhere scarcity exists: revenue-weighted dispatch leaves the richest household at zero minutes of dark and puts the entire shortfall on the poorest, and the ledger equalises it at identical energy not served. A 20&nbsp;kWh pack, about Rs&nbsp;3.6 lakh, keeps every household's critical circuit fully lit through a 43% evening curtailment order — if and only if dispatch is rule-governed.</p>
+
+    <h3>The trade-off we are not hiding</h3>
+    <p>Interruptions triple while total dark time falls 70%. For the poorest tier, SAIDI (total minutes lost per week) falls from 1,785 to 540 minutes, but SAIFI (number of interruptions) rises from 7 to 21: one long cut becomes three short ones. Whether households prefer that is unknown. It is the first question of our field interview, and if the answer is "long and predictable," a minimum-run-time constraint goes into the dispatcher and we report both results.</p>
+  </div>
+</section>
+
+<section id="pays">
+  <div class="shell">
+    <h2>What a household pays</h2>
+    <p class="lede">Three financing cases, all a 10-year loan at 10%. Net per household per month is what remains after the solar credit on the MSEDCL bill.</p>
+
+    <div class="table-scroll">
+      <table>
+        <caption>Financing cases and net cost per household per month (Rs)</caption>
+        <thead>
+          <tr>
+            <th scope="col">Financing case</th>
+            <th scope="col" class="num">Grant</th>
+            <th scope="col" class="num">Gross need / month</th>
+            <th scope="col" class="num">Net of solar credit / month</th>
+            <th scope="col" class="num">Net per household</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>No grant</td>
+            <td class="num">0</td>
+            <td class="num">81,237</td>
+            <td class="num">37,240</td>
+            <td class="num emph">248</td>
+          </tr>
+          <tr>
+            <td>PM Surya Ghar CFA only (Rs&nbsp;18,000/kW)</td>
+            <td class="num">10,80,000</td>
+            <td class="num">66,965</td>
+            <td class="num">22,968</td>
+            <td class="num emph">153</td>
+          </tr>
+          <tr class="highlight">
+            <td>60% grant (CFA + CSR or DISCOM DSM)</td>
+            <td class="num">27,06,000</td>
+            <td class="num">45,477</td>
+            <td class="num">1,480</td>
+            <td class="num emph">10</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Pricing, and a flaw we found in our own design</h3>
+    <p>We first priced a flat monthly fee, then ran it against the real MSEDCL LT-I(B) tariff and found it regressive: a flat fee was 68% of the poorest household's electricity bill and 12% of the richest's. A scrupulously fair dispatch rule with a regressive price on top. The fix mirrors the structure the state already uses: a small fixed charge plus a per-unit charge. In the CFA-only case that is Rs&nbsp;50 fixed plus Rs&nbsp;3.97 per unit consumed, raising the same Rs&nbsp;66,965 a month.</p>
+
+    <div class="table-scroll">
+      <table>
+        <caption>Per-tier net cost, CFA-only case (Rs / month)</caption>
+        <thead>
+          <tr>
+            <th scope="col">Tier</th>
+            <th scope="col" class="num">Units / month</th>
+            <th scope="col" class="num">Fee</th>
+            <th scope="col" class="num">Solar credit</th>
+            <th scope="col" class="num">Net cost / month</th>
+            <th scope="col" class="num">Net as % of bill</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="highlight">
+            <td>T1 poorest (bill about Rs&nbsp;470)</td>
+            <td class="num">48</td>
+            <td class="num">241</td>
+            <td class="num">141</td>
+            <td class="num emph">100</td>
+            <td class="num">21%</td>
+          </tr>
+          <tr>
+            <td>T2 low</td>
+            <td class="num">78</td>
+            <td class="num">360</td>
+            <td class="num">229</td>
+            <td class="num emph">131</td>
+            <td class="num">20%</td>
+          </tr>
+          <tr>
+            <td>T3 middle</td>
+            <td class="num">120</td>
+            <td class="num">527</td>
+            <td class="num">353</td>
+            <td class="num emph">174</td>
+            <td class="num">16%</td>
+          </tr>
+          <tr>
+            <td>T4 upper (bill about Rs&nbsp;2,639)</td>
+            <td class="num">225</td>
+            <td class="num">944</td>
+            <td class="num">661</td>
+            <td class="num emph">282</td>
+            <td class="num">11%</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>Under the 60% grant case the net cost is about Rs&nbsp;10 a household and every tier is close to zero. In the CFA-only case, <strong>the poorest household pays about Rs&nbsp;100 a month net</strong> for guaranteed lights and fan — new spend, about a fifth of its bill, for a household that today owns at most a Rs&nbsp;250 rechargeable lamp. Tiering narrows the affordability gap; <strong>it does not close it. Closing it needs the 60% grant case</strong>, or the utility-led PM Surya Ghar model carrying the solar for sub-100-unit households, which is the pathway we will pursue.</p>
+  </div>
+</section>
+
+<section id="unknowns">
+  <div class="shell">
+    <h2>What we know we do not know</h2>
+    <ol class="unknowns">
+      <li><strong>Legal.</strong> Whether a cooperative may retail-sell to its member households without triggering distribution-licensing rules, and whether MERC virtual net metering covers a dispersed feeder cooperative with storage rather than a housing society with solar only. Needs a lawyer, not another search.</li>
+      <li><strong>Field truth.</strong> Load profiles are simulated, the feeder is an adapted standard case, and the household details in this document are a composite from published survey data, not a visited family. The field interview (15 questions, ethics protocol drafted) is scheduled for Velhe before Stage 2.</li>
+      <li><strong>Forecast error.</strong> The rolling controller re-solves on real data. Adding multiplicative noise to what the optimiser sees, and reporting how the floor guarantee degrades, is the first Stage 2 code task.</li>
+      <li><strong>Load taxonomy.</strong> If the borewell pump is not really flexible — an hour's delay means no water in the morning — the guarantee gets more expensive and we will say so. Home enterprises may need a fifth load class.</li>
+      <li><strong>Evidence limits.</strong> The best randomised evidence on small electricity interventions in rural India (Aklin, Bayer, Harish and Urpelainen, <em>Science Advances</em> 2017, 1,281 households) found no systematic effect on study time, income or business creation. We therefore claim minutes of light and who gets them, nothing more. Peer-reviewed Maharashtra evidence does link outage frequency to lower facility-birth rates (<em>BMJ Global Health</em> 2019); we cite it as context, not as an outcome we deliver.</li>
+    </ol>
+  </div>
+</section>
+
+<section id="prior-art">
+  <div class="shell">
+    <h2>Prior art, named before a judge names it</h2>
+    <p>EcoStruxure Microgrid Advisor and Operation do economic dispatch for a single owner; Feeder Flex is an India last-mile application layer for a community with heterogeneous members, and the contribution is the constraint set, not the optimiser. EU collective self-consumption schemes (France, Austria) use static and dynamic allocation keys to share community generation; they allocate surplus, not scarcity, and none has a critical-load floor. Maharashtra's MSKVY 2.0 solarises agricultural feeders at 7,000&nbsp;MW scale but adds no storage or dispatch rule, so the 21:00 deficit is untouched. Chopan village in Melghat (MEDA/WISE) is an off-grid lithium micro-grid, not a shared entitlement on an existing feeder. <strong>No Indian shared-battery entitlement scheme was identified in our research; we do not claim to be first.</strong></p>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="shell">
+    <div class="footer-grid">
+      <div class="team-block">
+        <h3>Team</h3>
+        <p class="placeholder">[team name]</p>
+        <p class="placeholder">[member names, institution]</p>
+      </div>
+      <div>
+        <h3>Reproducibility — every number above is the output of a script</h3>
+        <ul class="scripts">
+          <li><code>sim/run_week.py</code><span class="produces">7-day ablation, five dispatch rules</span></li>
+          <li><code>sim/human.py</code><span class="produces">Minutes of dark, SAIDI/SAIFI, who pays</span></li>
+          <li><code>sim/foresight.py</code><span class="produces">Forecast lookahead required</span></li>
+          <li><code>sim/sweep.py</code><span class="produces">Battery-size sweep</span></li>
+          <li><code>sim/cap_sweep.py</code><span class="produces">DISCOM import-limit sweep</span></li>
+          <li><code>sim/economics.py</code><span class="produces">Capex, opex, financing, per-tier view</span></li>
+          <li><code>bench/bench_v3.py</code><span class="produces">LP solve-time benchmark</span></li>
+          <li><code>bench/check2.py</code><span class="produces">Binary-safety check, voltage &amp; loss</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="footer-meta">Idea submission, 4 October 2026.</p>
+  </div>
+</footer>
+
+</body>
+</html>
