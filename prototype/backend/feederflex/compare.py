@@ -20,6 +20,9 @@ def _label(p: Params) -> str:
     return build(seed=p.seed, days=1, solar_source=p.solar_source).solar_label
 
 
+_SCEN_KEYS = ("wiring", "ev_vehicles", "ev_kwh_each", "ev_charger_kw", "swap_kwh_day", "forecast_noise")
+
+
 def run_summary(p: Params) -> dict:
     sim = run(p)
     m = sim.summary()
@@ -37,6 +40,8 @@ def run_summary(p: Params) -> dict:
         peak_import_evening_kw=m["peak_import_evening_kw"],
         import_over_cap_kwh=m["import_over_cap_kwh"],
         solve_ms_mean=m["solve_ms_mean"],
+        sustainability=m["sustainability"],
+        floor=m["floor"],
     )
 
 
@@ -64,23 +69,33 @@ def cap_sweep(base: Params, caps=None, policies=("none", "profit", "fair")) -> d
         for pol in policies:
             q = Params(**{**base.__dict__, "policy": pol, "evening_cap_kw": float(cap)})
             s = run_summary(q)
-            row[pol] = dict(dark_min=s["dark_min"], ens_kwh=s["ens_kwh"])
+            row[pol] = dict(dark_min=s["dark_min"], ens_kwh=s["ens_kwh"],
+                            floor_days_met=s["floor"]["group_days_met"],
+                            ev_kwh_evening=s["sustainability"]["ev_kwh_evening"])
         rows.append(row)
     return dict(params={k: v for k, v in base.__dict__.items() if k not in ("policy", "evening_cap_kw")},
                 solar_label=_label(base), caps=caps, policies=list(policies), rows=rows)
 
 
 def cached_sweep(base: Params) -> dict | None:
-    """Disk cache is valid only for default battery/solar/days with simulated solar."""
+    """Disk cache is valid only for the default scenario: default battery, solar size
+    and days, simulated solar, no EV hub, smart-meter caps, exact forecast."""
     d = Params()
-    same = (base.battery_kwh, base.solar_kwp, base.days, base.seed) == (d.battery_kwh, d.solar_kwp, d.days, d.seed)
+    same = ((base.battery_kwh, base.solar_kwp, base.days, base.seed, base.solar_source)
+            == (d.battery_kwh, d.solar_kwp, d.days, d.seed, "simulated")
+            and all(getattr(base, k) == getattr(d, k) for k in _SCEN_KEYS))
     if same and os.path.exists(SWEEP_FILE):
         with open(SWEEP_FILE) as f:
             return json.load(f)
     with _lock:
-        return _cache.get(("sweep", base.battery_kwh, base.solar_kwp, base.days, base.solar_source))
+        return _cache.get(_sweep_key(base))
 
 
 def store_sweep(base: Params, res: dict):
     with _lock:
-        _cache[("sweep", base.battery_kwh, base.solar_kwp, base.days, base.solar_source)] = res
+        _cache[_sweep_key(base)] = res
+
+
+def _sweep_key(base: Params):
+    return ("sweep", base.battery_kwh, base.solar_kwp, base.days, base.solar_source) + tuple(
+        getattr(base, k) for k in _SCEN_KEYS)

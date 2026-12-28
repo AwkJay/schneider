@@ -24,7 +24,11 @@ class MeterSource(ABC):
 
 
 class SimulatedMeters(MeterSource):
-    """Synthetic households. Forecast is exact by default; noise optional."""
+    """Synthetic households. Forecast is exact by default.
+
+    With forecast_noise s > 0, each re-forecast gets one load bias N(0, s) shared by
+    the whole window, an independent error N(0, s/2) per step and group, and one
+    solar bias N(0, s). The EV hub schedule is assumed known (drivers book a slot)."""
 
     kind = "simulated"
 
@@ -38,11 +42,12 @@ class SimulatedMeters(MeterSource):
                     grid_cap=float(self.sc.gridcap[t]))
 
     def forecast(self, t0: int, t1: int) -> dict:
-        d = self.sc.dem[t0:t1].copy()
+        d, s = self.sc.dem[t0:t1].copy(), self.sc.solar[t0:t1].copy()
         if self.noise > 0:
-            d = d * (1.0 + self.rng.normal(0, self.noise, d.shape))
-        return dict(demand=np.clip(d, 0, None), solar=self.sc.solar[t0:t1],
-                    grid_cap=self.sc.gridcap[t0:t1])
+            d = d * (1.0 + self.rng.normal(0, self.noise)
+                     + self.rng.normal(0, self.noise / 2, d.shape))
+            s = s * max(1.0 + self.rng.normal(0, self.noise), 0.0)
+        return dict(demand=np.clip(d, 0, None), solar=s, grid_cap=self.sc.gridcap[t0:t1])
 
 
 class CsvReplayMeters(MeterSource):

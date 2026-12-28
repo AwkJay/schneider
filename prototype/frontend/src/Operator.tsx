@@ -1,17 +1,25 @@
 import { useState } from 'react'
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Any } from './api'
-import { C, POLICY_LABEL, TIERS } from './api'
+import { C, POLICY_LABEL, TIERS, WIRING_FALLBACK } from './api'
 import { Kpi } from './Discom'
+import PresetBar from './PresetBar'
+
+const NOISE_OPTS = [0, 0.05, 0.1, 0.2]
 
 export default function Operator({ sim }: { sim: Any }) {
   const { st, meta, playing, setPlaying, speed, setSpeed, step, start, fault } = sim
   const [form, setForm] = useState<Any>(null)
   if (!st) return null
+  const p = st.params ?? {}
   const f = form ?? {
-    policy: st.params.policy, evening_cap_kw: st.params.evening_cap_kw, battery_kwh: st.params.battery_kwh,
-    solar_kwp: st.params.solar_kwp, solar_source: st.params.solar_source,
+    policy: p.policy, evening_cap_kw: p.evening_cap_kw, battery_kwh: p.battery_kwh,
+    solar_kwp: p.solar_kwp, solar_source: p.solar_source,
+    wiring: p.wiring ?? 'meter_cap', ev_vehicles: p.ev_vehicles ?? 0, ev_kwh_each: p.ev_kwh_each ?? 6,
+    ev_charger_kw: p.ev_charger_kw, swap_kwh_day: p.swap_kwh_day ?? 0, forecast_noise: p.forecast_noise ?? 0,
   }
+  const wiringOpts: Any[] = meta?.wiring_options ?? WIRING_FALLBACK
+  const noiseOpts = NOISE_OPTS.includes(f.forecast_noise) ? NOISE_OPTS : [...NOISE_OPTS, f.forecast_noise].sort((a, b) => a - b)
   const set = (k: string, v: Any) => setForm({ ...f, [k]: v })
   const s = st.series
   const m = st.metrics
@@ -24,6 +32,7 @@ export default function Operator({ sim }: { sim: Any }) {
   st.houses.forEach((c: number) => cnt[c]++)
   return (
     <div className="grid">
+      <PresetBar sim={sim} onApplied={() => setForm(null)} />
       <div className="card">
         <div className="row">
           <button className="btn primary" onClick={() => setPlaying(!playing)} disabled={st.done}>{playing ? 'Pause' : 'Play'}</button>
@@ -41,9 +50,9 @@ export default function Operator({ sim }: { sim: Any }) {
           </button>
         </div>
         {st.fault && <div className="bad" style={{ marginTop: 8 }}>
-          Controller is down. Basic circuits are never switched by the controller, so lights stay on. Flexible loads run unmanaged
-          and the battery follows its local rule. The DISCOM limit is then not protected, which shows up as basic-load dark minutes
-          in the evening.
+          Controller is down. Meter caps are lifted, so every home gets normal supply. Flexible loads and EV chargers run unmanaged
+          and the battery follows its local rule. The DISCOM limit is then not protected, which shows up as dark minutes in the
+          evening.
         </div>}
       </div>
 
@@ -105,13 +114,6 @@ export default function Operator({ sim }: { sim: Any }) {
           <div className="card">
             <h2>Scenario knobs</h2>
             <div className="row" style={{ marginTop: 8 }}>
-              <label className="f">Scenario preset
-                <select style={{ width: 372 }} value={(meta?.presets ?? []).find((x: Any) => x.evening_cap_kw === f.evening_cap_kw)?.id ?? 'custom'}
-                  onChange={(e) => { const x = (meta?.presets ?? []).find((q: Any) => q.id === e.target.value); if (x) set('evening_cap_kw', x.evening_cap_kw) }}>
-                  {(meta?.presets ?? []).map((x: Any) => <option key={x.id} value={x.id}>{x.label} ({x.evening_cap_kw} kW)</option>)}
-                  <option value="custom" disabled>Custom limit</option>
-                </select>
-              </label>
               <label className="f">Policy
                 <select value={f.policy} onChange={(e) => set('policy', e.target.value)}>
                   {Object.entries(POLICY_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
@@ -132,11 +134,34 @@ export default function Operator({ sim }: { sim: Any }) {
                   <option value="public" disabled={!pubOk}>Public data (PVGIS Nashik 2020)</option>
                 </select>
               </label>
+              <label className="f">Home control
+                <select style={{ width: 230 }} value={f.wiring} onChange={(e) => set('wiring', e.target.value)}>
+                  {wiringOpts.map((o: Any) => <option key={o.id} value={o.id}>{o.label}</option>)}
+                </select>
+              </label>
+              <label className="f">E-rickshaws at hub
+                <input type="number" min={0} max={100} step={1} value={f.ev_vehicles}
+                  onChange={(e) => set('ev_vehicles', Math.max(0, Math.round(+e.target.value || 0)))} />
+              </label>
+              <label className="f">kWh per e-rickshaw per night
+                <input type="number" min={0} max={30} step={0.5} value={f.ev_kwh_each} disabled={!(f.ev_vehicles > 0)}
+                  onChange={(e) => set('ev_kwh_each', Math.max(0, +e.target.value || 0))} />
+              </label>
+              <label className="f">Swap rack kWh per day
+                <input type="number" min={0} max={200} step={5} value={f.swap_kwh_day}
+                  onChange={(e) => set('swap_kwh_day', Math.max(0, +e.target.value || 0))} />
+              </label>
+              <label className="f">Forecast error
+                <select value={String(f.forecast_noise)} onChange={(e) => set('forecast_noise', +e.target.value)}>
+                  {noiseOpts.map((v) => <option key={v} value={String(v)}>{Math.round(v * 100)}%</option>)}
+                </select>
+              </label>
             </div>
+            <div className="note" style={{ marginTop: 6 }}>E-rickshaws 0 means no charging hub. Swap rack 0 means no battery-swap rack.</div>
             <div className="row" style={{ marginTop: 10 }}>
               <button className="btn primary" onClick={() => { start({ ...f, days: 7 }); setForm(null) }}>Apply and restart week</button>
             </div>
-            <div className="note" style={{ marginTop: 6 }}>Solar has little effect on the result: the shortfall is in the evening when solar is zero.</div>
+            <div className="note" style={{ marginTop: 6 }}>Solar does little for homes: the shortfall is in the evening when solar is zero. With an EV hub, solar hours are the cheap time to charge.</div>
           </div>
           <div className="card">
             <h2>Houses (150)</h2>

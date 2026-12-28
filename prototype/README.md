@@ -2,7 +2,7 @@
 
 A working prototype of the Feeder Flex controller from Phase 1, with a live optimiser, a REST API and a web dashboard. One feeder with 150 simulated homes in 4 tiers, one shared 20 kWh / 10 kW battery, 60 kWp solar, and a DISCOM evening import limit (40.7 kW by default, 14 kW as a stress test).
 
-The controller keeps feeder import under the evening limit, runs the shared battery, and delays flexible loads (pumps, geysers, ACs). Fair rule: every house gets at least 95% of its basic load (lights, fan, phone charging, fridge) every day. The basic circuit is never switched by the controller.
+The controller keeps feeder import under the evening limit, runs the shared battery, and delays flexible loads (pumps, geysers, ACs). Fair rule: every house gets at least 95% of its basic load (lights, fan, phone charging, fridge) every day when the feeder allows; days where it can't are counted and reported. Homes are controlled through a load cap on their smart meter, never below the basic load unless the feeder itself is short. If the controller fails, the caps are lifted. An optional e-rickshaw charging hub can be added; its charging is moved out of the evening peak and every vehicle is ready by 06:00.
 
 ## Run
 
@@ -51,7 +51,8 @@ Minutes dark = unmet basic-load energy divided by the tier's mean basic evening 
 
 ### Presets
 
-- Typical rural evening (ESMI-calibrated), the default: 40.7 kW evening limit. Prayas ESMI measured about 18 min of average evening outage in rural Maharashtra (`docs/EVIDENCE.md`); this is the limit at which the no-battery case gives 18 min for the average household. Find it again with `cd backend && ../.venv/bin/python scripts/calibrate_esmi.py`.
+- The app opens on the Shortage evening preset (20 kW). Two more presets add the e-rickshaw hub at 25 kW, with smart-meter caps or with switches only at the hub and heavy appliances. See `docs/RESULTS.md`, update of 28 Dec 2026.
+- Typical rural evening (ESMI-calibrated): 40.7 kW evening limit. Prayas ESMI measured about 18 min of average evening outage in rural Maharashtra (`docs/EVIDENCE.md`); this is the limit at which the no-battery case gives 18 min for the average household. Find it again with `cd backend && ../.venv/bin/python scripts/calibrate_esmi.py`.
 - Stress test: 14 kW evening limit. This is the hard case where profit-first dispatch leaves the poorest tier worse off than no battery and the fair rule matters.
 
 At the calibrated limit the 20 kWh battery removes the shortfall for every policy, so profit and fair do not differ there.

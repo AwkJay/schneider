@@ -22,8 +22,8 @@ export default function App() {
         <span className="brand">Feeder Flex</span>
         <span className="tag">{meta?.feeder_label ?? 'Simulated feeder: 150 homes'}</span>
         <span className="tag">Meters: {meta?.meter_source ?? '...'}</span>
-        <span className="tag">Solar: {st?.solar.label ?? meta?.solar.label ?? '...'}
-          {st?.solar.label === 'public data' ? ' (PVGIS, Nashik 2020)' : ''}</span>
+        <span className="tag">Solar: {st?.solar?.label ?? meta?.solar?.label ?? '...'}
+          {st?.solar?.label === 'public data' ? ' (PVGIS, Nashik 2020)' : ''}</span>
         <span className="sp" />
       </header>
       <nav className="tabs">
@@ -31,10 +31,10 @@ export default function App() {
       </nav>
       <main>
         {err && <div className="bad">API error: {err}</div>}
-        {tab === 'discom' && <Discom st={st} />}
+        {tab === 'discom' && <Discom sim={sim} />}
         {tab === 'operator' && <Operator sim={sim} />}
         {tab === 'household' && st && <Household step={st.step} fault={st.fault} />}
-        {tab === 'compare' && st && <Compare params={st.params} />}
+        {tab === 'compare' && st && <Compare sim={sim} />}
         {(tab === 'discom') && st && (
           <div className="row" style={{ marginTop: 12 }}>
             <button className="btn primary" onClick={() => sim.setPlaying(!sim.playing)} disabled={st.done}>{sim.playing ? 'Pause' : 'Play'}</button>

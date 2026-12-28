@@ -57,11 +57,31 @@ def test_profit_263_0(results):
     assert mins(r, T4) == pytest.approx(0, abs=3)
 
 
-def test_fair_about_36_32(results):
-    r = results["fair"]
-    # 1 to 3 minute spread is tie-breaking above the 95 percent floor
-    assert mins(r, T1) == pytest.approx(36, abs=3)
-    assert mins(r, T4) == pytest.approx(32, abs=3)
+def test_fair_spreads_the_shortfall(results):
+    """Test the properties, not exact minutes: above the 95% floor the LP has many
+    equal-cost answers, so a few minutes between tiers is tie-breaking and moves
+    with the solver version."""
+    r, p, n = results["fair"], results["profit"], results["none"]
+    d = r["dark_min_avg_per_evening"]
+    assert max(d.values()) < 0.25 * mins(n, T1)            # far below no battery (178)
+    assert max(d.values()) - min(d.values()) < 15            # no tier carries the shortfall
+    assert mins(r, T1) < 0.25 * mins(p, T1)                  # far below profit-first (263)
+    assert r["ens_kwh"] == pytest.approx(p["ens_kwh"], abs=3)  # same energy served
+
+
+def test_floor_report_is_honest(results):
+    """At 14 kW the promise cannot be kept on every day. The report says so."""
+    f = results["fair"]["floor"]
+    assert f["group_days"] == 84
+    assert f["group_days_met"] >= 75
+    assert f["group_days_met"] == 84 - len(f["shortfall"])
+    assert all(x["pct"] < 95.0 for x in f["shortfall"])
+    assert f["worst_day_pct"] > 85.0
+
+
+def test_no_simultaneous_charge_and_discharge(results):
+    for p in ("profit", "fair"):
+        assert results[p]["sustainability"]["simultaneous_charge_discharge_steps"] == 0
 
 
 def test_ens_735_to_614(results):

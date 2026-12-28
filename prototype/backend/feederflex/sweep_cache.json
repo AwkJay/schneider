@@ -5,7 +5,14 @@
   "days": 7,
   "battery_kw": null,
   "solar_source": "simulated",
-  "seed": 42
+  "seed": 42,
+  "wiring": "meter_cap",
+  "ev_vehicles": 0,
+  "ev_kwh_each": 6.0,
+  "ev_charger_kw": 1.2,
+  "swap_kwh_day": 0.0,
+  "forecast_noise": 0.0,
+  "noise_seed": 7
  },
  "solar_label": "simulated",
  "caps": [
@@ -31,7 +38,9 @@
      "T3 middle": 178.2063762990853,
      "T4 upper": 178.2096511152468
     },
-    "ens_kwh": 734.5723948402831
+    "ens_kwh": 734.5723948402831,
+    "floor_days_met": 0,
+    "ev_kwh_evening": null
    },
    "profit": {
     "dark_min": {
@@ -40,16 +49,20 @@
      "T3 middle": 0.0,
      "T4 upper": 0.0
     },
-    "ens_kwh": 614.3172198337181
+    "ens_kwh": 614.3172198337181,
+    "floor_days_met": 63,
+    "ev_kwh_evening": null
    },
    "fair": {
     "dark_min": {
-     "T1 poorest": 34.778032618322,
-     "T2 low": 37.39943454502916,
-     "T3 middle": 37.896760879228104,
-     "T4 upper": 32.97668248942649
+     "T1 poorest": 32.48492898049154,
+     "T2 low": 36.54065422861528,
+     "T3 middle": 39.087911481166486,
+     "T4 upper": 35.199301415905815
     },
-    "ens_kwh": 614.3172198337181
+    "ens_kwh": 614.3172198337181,
+    "floor_days_met": 82,
+    "ev_kwh_evening": null
    }
   },
   {
@@ -61,7 +74,9 @@
      "T3 middle": 132.85823470951075,
      "T4 upper": 132.81620616070205
     },
-    "ens_kwh": 547.9523461602598
+    "ens_kwh": 547.9523461602598,
+    "floor_days_met": 0,
+    "ev_kwh_evening": null
    },
    "profit": {
     "dark_min": {
@@ -70,7 +85,9 @@
      "T3 middle": 0.0,
      "T4 upper": 0.0
     },
-    "ens_kwh": 427.69717115369497
+    "ens_kwh": 427.69717115369497,
+    "floor_days_met": 77,
+    "ev_kwh_evening": null
    },
    "fair": {
     "dark_min": {
@@ -79,7 +96,9 @@
      "T3 middle": 0.0,
      "T4 upper": 0.0
     },
-    "ens_kwh": 427.6971711536949
+    "ens_kwh": 427.69717115369497,
+    "floor_days_met": 84,
+    "ev_kwh_evening": null
    }
   },
   {
@@ -91,7 +110,9 @@
      "T3 middle": 97.89793580651727,
      "T4 upper": 97.83900352967042
     },
-    "ens_kwh": 404.18971203725766
+    "ens_kwh": 404.18971203725766,
+    "floor_days_met": 0,
+    "ev_kwh_evening": null
    },
    "profit": {
     "dark_min": {
@@ -100,7 +121,9 @@
      "T3 middle": 0.0,
      "T4 upper": 0.0
     },
-    "ens_kwh": 283.93453703069264
+    "ens_kwh": 283.93453703069264,
+    "floor_days_met": 80,
+    "ev_kwh_evening": null
    },
    "fair": {
     "dark_min": {
@@ -109,7 +132,9 @@
      "T3 middle": 0.0,
      "T4 upper": 0.0
     },
-    "ens_kwh": 283.9345370306926
+    "ens_kwh": 283.93453703069264,
+    "floor_days_met": 84,
+    "ev_kwh_evening": null
    }
   },
   {
@@ -121,7 +146,9 @@
      "T3 middle": 66.66297043963377,
      "T4 upper": 66.60033671513665
     },
-    "ens_kwh": 275.7613274438904
+    "ens_kwh": 275.7613274438904,
+    "floor_days_met": 0,
+    "ev_kwh_evening": null
    },
    "profit": {
     "dark_min": {
@@ -130,7 +157,9 @@
      "T3 middle": 0.0,
      "T4 upper": 0.0
     },
-    "ens_kwh": 155.50615243732545
+    "ens_kwh": 155.50615243732545,
+    "floor_days_met": 84,
+    "ev_kwh_evening": null
    },
    "fair": {
     "dark_min": {
@@ -139,7 +168,9 @@
      "T3 middle": 0.0,
      "T4 upper": 0.0
     },
-    "ens_kwh": 155.50615243732548
+    "ens_kwh": 155.50615243732548,
+    "floor_days_met": 84,
+    "ev_kwh_evening": null
    }
   },
   {
@@ -151,7 +182,9 @@
      "T3 middle": 20.208648273273532,
      "T4 upper": 20.23784954581924
     },
-    "ens_kwh": 85.014973275173
+    "ens_kwh": 85.014973275173,
+    "floor_days_met": 84,
+    "ev_kwh_evening": null
    },
    "profit": {
     "dark_min": {
@@ -160,7 +193,9 @@
      "T3 middle": 0.0,
      "T4 upper": 0.0
     },
-    "ens_kwh": 1.1905535706113743
+    "ens_kwh": 1.1905535706113743,
+    "floor_days_met": 84,
+    "ev_kwh_evening": null
    },
    "fair": {
     "dark_min": {
@@ -169,7 +204,9 @@
      "T3 middle": 0.0,
      "T4 upper": 0.0
     },
-    "ens_kwh": 1.1905535706113712
+    "ens_kwh": 1.1905535706113712,
+    "floor_days_met": 84,
+    "ev_kwh_evening": null
    }
   },
   {
@@ -181,7 +218,9 @@
      "T3 middle": 0.2959637793547106,
      "T4 upper": 0.2843615554083346
     },
-    "ens_kwh": 3.0057285771763422
+    "ens_kwh": 3.0057285771763422,
+    "floor_days_met": 84,
+    "ev_kwh_evening": null
    },
    "profit": {
     "dark_min": {
@@ -190,7 +229,9 @@
      "T3 middle": 0.0,
      "T4 upper": 0.0
     },
-    "ens_kwh": 0.0
+    "ens_kwh": 0.0,
+    "floor_days_met": 84,
+    "ev_kwh_evening": null
    },
    "fair": {
     "dark_min": {
@@ -199,7 +240,9 @@
      "T3 middle": 0.0,
      "T4 upper": 0.0
     },
-    "ens_kwh": 0.0
+    "ens_kwh": 0.0,
+    "floor_days_met": 84,
+    "ev_kwh_evening": null
    }
   }
  ]

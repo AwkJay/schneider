@@ -71,14 +71,49 @@ def test_api_flow():
     assert c.post("/api/sim/start", json={"policy": "bogus"}).status_code == 400
 
 
-def test_default_preset_is_calibrated():
+def test_presets_and_start_on_shortage():
     c = TestClient(app)
     meta = c.get("/api/meta").json()
     ids = [p["id"] for p in meta["presets"]]
-    assert ids == ["calibrated", "shortage", "stress"]
+    assert ids == ["calibrated", "shortage", "stress", "ev_hub", "ev_hub_no_meter"]
     assert meta["presets"][0]["label"] == "Typical rural evening (ESMI-calibrated)"
     assert meta["presets"][1]["evening_cap_kw"] == 20.0
     assert meta["presets"][2]["evening_cap_kw"] == 14.0
+    assert meta["presets"][3]["params"]["ev_vehicles"] > 0
+    assert meta["presets"][4]["params"]["wiring"] == "hub_only"
+    # Params() keeps the calibrated limit, but the app opens where the fair rule matters
     assert meta["defaults"]["evening_cap_kw"] == meta["presets"][0]["evening_cap_kw"]
+    assert meta["start_preset"] == "shortage"
     s = c.post("/api/sim/start", json={}).json()
-    assert s["params"]["evening_cap_kw"] == meta["presets"][0]["evening_cap_kw"]
+    assert s["params"]["evening_cap_kw"] == 20.0
+
+
+def test_public_solar_sweep_not_served_from_simulated_cache():
+    from feederflex import compare as C
+    assert C.cached_sweep(Params(solar_source="public")) is None
+    assert C.cached_sweep(Params(ev_vehicles=15)) is None
+
+
+def test_live_delay_notice():
+    from feederflex import views
+    sim = Simulation(Params(policy="fair", evening_cap_kw=14.0, days=1))
+    sim.step(80)      # 20:00, deep in the evening
+    found = False
+    for hid in range(150):
+        gi = views.house_map(sim)[hid]
+        if sim.run_flex_g[gi] > 0:
+            h = views.household(sim, hid)
+            assert h["notifications"][0]["kind"] == "delaying"
+            assert h["notifications"][0]["params"]["minutes"] == sim.run_flex_g[gi] * 15
+            found = True
+            break
+    assert found
+
+
+def test_household_pct_not_rounded_up():
+    from feederflex import views
+    sim = Simulation(Params(policy="none", evening_cap_kw=14.0, days=1))
+    sim.step(90)
+    h = views.household(sim, 0)
+    assert h["guarantee_met"] == (h["basic_load_pct_today"] >= 95.0)
+    assert h["basic_load_pct_today"] < 95.0

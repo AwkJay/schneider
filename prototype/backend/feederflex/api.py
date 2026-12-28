@@ -13,8 +13,8 @@ from pydantic import BaseModel
 from . import compare as C
 from . import economics, views
 from .dispatch import POLICIES
-from .engine import CALIBRATED_CAP_KW, PRESETS, Params, Simulation
-from .scenario import TIER_NAMES, find_solar_csv
+from .engine import PRESETS, SHORTAGE_CAP_KW, START_PRESET, Params, Simulation
+from .scenario import TIER_NAMES, WIRING_LABEL, WIRINGS, find_solar_csv
 
 app = FastAPI(title="Feeder Flex", version="0.1.0")
 _lock = threading.RLock()
@@ -23,12 +23,27 @@ _sim: Simulation | None = None
 
 class StartBody(BaseModel):
     policy: str = "fair"
-    evening_cap_kw: float = CALIBRATED_CAP_KW
+    evening_cap_kw: float = SHORTAGE_CAP_KW
     battery_kwh: float = 20.0
     solar_kwp: float = 60.0
     days: int = 7
     battery_kw: Optional[float] = None
     solar_source: str = "simulated"
+    wiring: str = "meter_cap"
+    ev_vehicles: int = 0
+    ev_kwh_each: float = 6.0
+    ev_charger_kw: float = 1.2
+    swap_kwh_day: float = 0.0
+    forecast_noise: float = 0.0
+
+
+def _check_extra(wiring, ev_vehicles, ev_kwh_each, ev_charger_kw, swap_kwh_day, forecast_noise):
+    if wiring not in WIRINGS:
+        raise HTTPException(400, f"wiring must be one of {WIRINGS}")
+    if not (0 <= ev_vehicles <= 60) or not (0.5 <= ev_kwh_each <= 20) or not (0.3 <= ev_charger_kw <= 7.5):
+        raise HTTPException(400, "EV hub parameter out of range")
+    if not (0 <= swap_kwh_day <= 200) or not (0 <= forecast_noise <= 0.3):
+        raise HTTPException(400, "parameter out of range")
 
 
 class FaultBody(BaseModel):
@@ -44,16 +59,24 @@ def _params(b: StartBody) -> Params:
         raise HTTPException(400, "parameter out of range")
     if b.solar_source not in ("auto", "simulated", "public"):
         raise HTTPException(400, "solar_source must be auto, simulated or public")
+    _check_extra(b.wiring, b.ev_vehicles, b.ev_kwh_each, b.ev_charger_kw, b.swap_kwh_day, b.forecast_noise)
     return Params(policy=b.policy, evening_cap_kw=b.evening_cap_kw, battery_kwh=b.battery_kwh,
                   solar_kwp=b.solar_kwp, days=b.days, battery_kw=b.battery_kw,
-                  solar_source=b.solar_source)
+                  solar_source=b.solar_source, wiring=b.wiring, ev_vehicles=b.ev_vehicles,
+                  ev_kwh_each=b.ev_kwh_each, ev_charger_kw=b.ev_charger_kw,
+                  swap_kwh_day=b.swap_kwh_day, forecast_noise=b.forecast_noise)
+
+
+def _start_params() -> Params:
+    pre = next(p for p in PRESETS if p["id"] == START_PRESET)
+    return Params(**pre["params"])
 
 
 def _get() -> Simulation:
     global _sim
     with _lock:
         if _sim is None:
-            _sim = Simulation(Params())
+            _sim = Simulation(_start_params())
         return _sim
 
 
@@ -73,6 +96,8 @@ def meta():
         policies=list(POLICIES),
         defaults=Params().__dict__,
         presets=PRESETS,
+        start_preset=START_PRESET,
+        wiring_options=[dict(id=w, label=WIRING_LABEL[w]) for w in WIRINGS],
         dark_minutes_note=("Dark minutes = unmet basic-load energy divided by the tier's mean basic evening "
                            "draw per household."),
     )
@@ -125,21 +150,39 @@ def econ(solar_kwp: float = 60.0, battery_kwh: float = 20.0, case: str = "cfa"):
     return economics.bill_table(solar_kwp, battery_kwh, case)
 
 
-def _base(evening_cap_kw, battery_kwh, solar_kwp, days, solar_source) -> Params:
+def _base(evening_cap_kw, battery_kwh, solar_kwp, days, solar_source, wiring="meter_cap", ev_vehicles=0,
+          ev_kwh_each=6.0, ev_charger_kw=1.2, swap_kwh_day=0.0, forecast_noise=0.0) -> Params:
+    if solar_source not in ("auto", "simulated", "public"):
+        raise HTTPException(400, "solar_source must be auto, simulated or public")
+    _check_extra(wiring, ev_vehicles, ev_kwh_each, ev_charger_kw, swap_kwh_day, forecast_noise)
     return Params(evening_cap_kw=evening_cap_kw, battery_kwh=battery_kwh, solar_kwp=solar_kwp,
-                  days=days, solar_source=solar_source)
+                  days=days, solar_source=solar_source, wiring=wiring, ev_vehicles=ev_vehicles,
+                  ev_kwh_each=ev_kwh_each, ev_charger_kw=ev_charger_kw, swap_kwh_day=swap_kwh_day,
+                  forecast_noise=forecast_noise)
 
 
 @app.get("/api/compare")
-def compare(evening_cap_kw: float = CALIBRATED_CAP_KW, battery_kwh: float = 20.0, solar_kwp: float = 60.0,
-            days: int = 7, solar_source: str = "simulated"):
-    return C.compare(_base(evening_cap_kw, battery_kwh, solar_kwp, days, solar_source))
+def compare(evening_cap_kw: float = SHORTAGE_CAP_KW, battery_kwh: float = 20.0, solar_kwp: float = 60.0,
+            days: int = 7, solar_source: str = "simulated", wiring: str = "meter_cap", ev_vehicles: int = 0,
+            ev_kwh_each: float = 6.0, ev_charger_kw: float = 1.2, swap_kwh_day: float = 0.0,
+            forecast_noise: float = 0.0):
+    return C.compare(_base(evening_cap_kw, battery_kwh, solar_kwp, days, solar_source, wiring, ev_vehicles,
+                           ev_kwh_each, ev_charger_kw, swap_kwh_day, forecast_noise))
+
+
+@app.get("/api/economics/hub")
+def econ_hub(ev_vehicles: int = 15, ev_kwh_each: float = 6.0, swap_kwh_day: float = 20.0,
+             battery_kwh: float = 20.0):
+    return economics.hub_model(ev_vehicles, ev_kwh_each, swap_kwh_day, battery_kwh)
 
 
 @app.get("/api/capsweep")
 def capsweep(battery_kwh: float = 20.0, solar_kwp: float = 60.0, days: int = 7,
-             solar_source: str = "simulated", compute: bool = False):
-    base = _base(14.0, battery_kwh, solar_kwp, days, solar_source)
+             solar_source: str = "simulated", compute: bool = False, wiring: str = "meter_cap",
+             ev_vehicles: int = 0, ev_kwh_each: float = 6.0, ev_charger_kw: float = 1.2,
+             swap_kwh_day: float = 0.0, forecast_noise: float = 0.0):
+    base = _base(14.0, battery_kwh, solar_kwp, days, solar_source, wiring, ev_vehicles, ev_kwh_each,
+                 ev_charger_kw, swap_kwh_day, forecast_noise)
     hit = C.cached_sweep(base)
     if hit:
         return hit
@@ -154,7 +197,7 @@ def capsweep(battery_kwh: float = 20.0, solar_kwp: float = 60.0, days: int = 7,
 def warm():
     def _w():
         try:
-            C.compare(Params())
+            C.compare(_start_params())
         except Exception:
             pass
     threading.Thread(target=_w, daemon=True).start()

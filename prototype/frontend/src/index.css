@@ -58,3 +58,7 @@ td.r, th.r { text-align: right; }
 .langsw button.on { background: #fff; color: var(--ink); }
 .bar-track { height: 8px; background: var(--soft); border-radius: 4px; overflow: hidden; }
 .bar-fill { height: 100%; background: var(--green); }
+.presetbar .lbl { font-size: 12px; color: var(--grey); font-weight: 600; margin-right: 4px; }
+button.btn.chip { padding: 4px 10px; font-size: 13px; border-color: var(--line); }
+button.btn.chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+.phone .nt.nt-bad { border-left-color: var(--red); }

@@ -1,6 +1,7 @@
 import { Area, CartesianGrid, ComposedChart, Legend, Line, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Any } from './api'
-import { C } from './api'
+import { C, fmt } from './api'
+import PresetBar from './PresetBar'
 
 export function Kpi({ label, value, sub, cls }: { label: string; value: string; sub?: string; cls?: string }) {
   return (
@@ -12,10 +13,13 @@ export function Kpi({ label, value, sub, cls }: { label: string; value: string; 
   )
 }
 
-export default function Discom({ st }: { st: Any }) {
+export default function Discom({ sim }: { sim: Any }) {
+  const st = sim?.st
   if (!st) return null
   const s = st.series
   const m = st.metrics
+  const evKw: Any[] = Array.isArray(s.ev_kw) ? s.ev_kw : []
+  const hasEv = evKw.some((v) => v != null && v > 0)
   const data = s.hour.map((h: number, i: number) => {
     const lo = s.forecast_lo[i], hi = s.forecast_hi[i]
     return {
@@ -27,11 +31,18 @@ export default function Discom({ st }: { st: Any }) {
       forecast: s.forecast[i],
       bandLo: lo,
       bandSpan: lo != null && hi != null ? hi - lo : null,
+      ev: evKw[i] ?? null,
     }
   })
   const over = m.import_over_cap_kwh
+  const su = m.sustainability
+  const fl = m.floor
+  const evOn = su?.ev_kwh_total != null || su?.ev_kwh_solar_hours != null
+  const flOk = fl?.group_days != null && fl.group_days_met === fl.group_days
+  const noise = st.params?.forecast_noise ?? 0
   return (
     <div className="grid">
+      <PresetBar sim={sim} />
       <div className="grid g4">
         <Kpi label="Peak import in evening" value={`${m.peak_import_evening_kw.toFixed(1)} kW`}
           sub={`limit ${st.params.evening_cap_kw} kW, over limit ${over.toFixed(1)} kWh`}
@@ -42,6 +53,21 @@ export default function Discom({ st }: { st: Any }) {
           sub="counted as not served in ENS (no rebound modelled)" />
         <Kpi label="DR actions taken" value={String(m.actions)}
           sub={`${m.n_solves} re-plans, solve ${m.solve_ms_mean.toFixed(0)} ms mean`} />
+      </div>
+      <h3>Clean energy</h3>
+      <div className="grid g4">
+        <Kpi label="Solar used" value={su?.solar_used_pct != null ? `${fmt(su.solar_used_pct)}%` : '-'}
+          sub={su?.solar_kwh != null ? `of ${fmt(su.solar_kwh)} kWh available` : 'not reported by this backend'} />
+        <Kpi label="CO2 avoided" value={su?.co2_avoided_kg != null ? `${fmt(su.co2_avoided_kg)} kg` : '-'}
+          sub={su?.co2_factor_kg_per_kwh != null ? `grid factor ${su.co2_factor_kg_per_kwh} kg/kWh (CEA)` : undefined} />
+        {evOn
+          ? <Kpi label="EV charging in solar hours" value={`${fmt(su.ev_kwh_solar_hours)} kWh`}
+              sub={`${fmt(su.ev_kwh_evening)} kWh in 18:00-23:00`} />
+          : <Kpi label="EV charging in solar hours" value="-" sub="No EV hub in this scenario" />}
+        <Kpi label={`${fl?.floor_pct ?? 95}% promise kept`}
+          value={fl?.group_days != null ? `${fl.group_days_met ?? 0} of ${fl.group_days} group-days` : '-'}
+          sub={fl?.worst_day_pct != null ? `worst day ${fmt(fl.worst_day_pct, 1)}%` : undefined}
+          cls={fl?.group_days != null ? (flOk ? 'ok' : 'warn') : ''} />
       </div>
       <div className="grid g4">
         <Kpi label="Energy not served" value={`${m.ens_kwh.toFixed(0)} kWh`} sub={`of which basic load ${m.ens_basic_kwh.toFixed(0)} kWh`} />
@@ -54,7 +80,9 @@ export default function Discom({ st }: { st: Any }) {
         <h2>Feeder import against the DISCOM evening limit, day {st.day}</h2>
         <div className="note" style={{ marginBottom: 6 }}>
           Grey band: forecast of uncontrolled feeder load for the rest of the day, plus or minus 8% (assumed, illustrative).
-          The forecast is exact in this simulation, so the band shows the width a real forecast would need to cover.
+          {noise > 0
+            ? ` This run adds ${Math.round(noise * 100)}% forecast error, so the controller plans with a wrong forecast.`
+            : ' The forecast is exact in this run, so the band shows the width a real forecast would need to cover.'}
         </div>
         <div style={{ height: 340 }}>
           <ResponsiveContainer>
@@ -70,6 +98,7 @@ export default function Discom({ st }: { st: Any }) {
               <Line dataKey="demand" name="Uncontrolled load" stroke={C.grey} dot={false} strokeWidth={1.5} isAnimationActive={false} />
               <Line dataKey="plan" name="Planned import" stroke={C.green} strokeDasharray="4 3" dot={false} isAnimationActive={false} />
               <Line dataKey="import" name="Feeder import" stroke={C.green} dot={false} strokeWidth={2.5} isAnimationActive={false} />
+              {hasEv && <Line dataKey="ev" name="EV hub charging" stroke={C.amber} dot={false} strokeWidth={1.5} isAnimationActive={false} />}
               <Line dataKey="cap" name="DISCOM limit" stroke={C.red} dot={false} strokeWidth={2} type="stepAfter" isAnimationActive={false} />
             </ComposedChart>
           </ResponsiveContainer>

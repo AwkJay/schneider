@@ -11,7 +11,9 @@ import numpy as np
 from . import economics, metrics
 from .controller import Controller
 from .meters import SimulatedMeters
-from .scenario import DT, STEPS_PER_DAY, TIER_NAMES, Scenario, build
+from .scenario import DT, SOLAR_H, STEPS_PER_DAY, TIER_NAMES, Scenario, build
+
+FLOOR_PCT = 95.0
 
 APPLIANCE = {"T1 poorest": "pump", "T2 low": "pump", "T3 middle": "geyser", "T4 upper": "AC"}
 PLURAL = {"pump": "pumps", "geyser": "geysers", "AC": "ACs"}
@@ -23,11 +25,24 @@ PLURAL = {"pump": "pumps", "geyser": "geysers", "AC": "ACs"}
 CALIBRATED_CAP_KW = 40.7
 SHORTAGE_CAP_KW = 20.0
 STRESS_CAP_KW = 14.0
+EV_HUB_CAP_KW = 25.0           # same feeder, plus a hub of 15 e-rickshaws and a swap rack
+_NO_HUB = dict(ev_vehicles=0, swap_kwh_day=0.0, wiring="meter_cap")
+_HUB = dict(ev_vehicles=15, swap_kwh_day=20.0)
 PRESETS = [
-    dict(id="calibrated", label="Typical rural evening (ESMI-calibrated)", evening_cap_kw=CALIBRATED_CAP_KW),
-    dict(id="shortage", label="Shortage evening", evening_cap_kw=SHORTAGE_CAP_KW),
-    dict(id="stress", label="Stress test", evening_cap_kw=STRESS_CAP_KW),
+    dict(id="calibrated", label="Typical rural evening (ESMI-calibrated)", evening_cap_kw=CALIBRATED_CAP_KW,
+         params=dict(evening_cap_kw=CALIBRATED_CAP_KW, **_NO_HUB)),
+    dict(id="shortage", label="Shortage evening", evening_cap_kw=SHORTAGE_CAP_KW,
+         params=dict(evening_cap_kw=SHORTAGE_CAP_KW, **_NO_HUB)),
+    dict(id="stress", label="Stress test", evening_cap_kw=STRESS_CAP_KW,
+         params=dict(evening_cap_kw=STRESS_CAP_KW, **_NO_HUB)),
+    dict(id="ev_hub", label="Peri-urban feeder + e-rickshaw hub (smart-meter caps)", evening_cap_kw=EV_HUB_CAP_KW,
+         params=dict(evening_cap_kw=EV_HUB_CAP_KW, wiring="meter_cap", **_HUB)),
+    dict(id="ev_hub_no_meter", label="Same hub, switches at hub and heavy appliances only",
+         evening_cap_kw=EV_HUB_CAP_KW,
+         params=dict(evening_cap_kw=EV_HUB_CAP_KW, wiring="hub_only", **_HUB)),
 ]
+START_PRESET = "shortage"      # the app opens where the fair rule makes a difference
+CO2_KG_PER_KWH = 0.716         # CEA CO2 Baseline Database v19, Indian grid FY2022-23 (docs/EVIDENCE.md)
 
 
 @dataclass
@@ -40,6 +55,13 @@ class Params:
     battery_kw: float | None = None
     solar_source: str = "simulated"
     seed: int = 42
+    wiring: str = "meter_cap"
+    ev_vehicles: int = 0
+    ev_kwh_each: float = 6.0
+    ev_charger_kw: float = 1.2
+    swap_kwh_day: float = 0.0
+    forecast_noise: float = 0.0
+    noise_seed: int = 7
 
     def key(self):
         return tuple(sorted(asdict(self).items()))
@@ -56,8 +78,11 @@ class Simulation:
         self.p = p
         self.sc: Scenario = build(seed=p.seed, days=p.days, battery_kwh=p.battery_kwh,
                                   battery_kw=p.battery_kw, solar_kwp=p.solar_kwp,
-                                  evening_cap_kw=p.evening_cap_kw, solar_source=p.solar_source)
-        self.meters = SimulatedMeters(self.sc)
+                                  evening_cap_kw=p.evening_cap_kw, solar_source=p.solar_source,
+                                  ev_vehicles=p.ev_vehicles, ev_kwh_each=p.ev_kwh_each,
+                                  ev_charger_kw=p.ev_charger_kw, swap_kwh_day=p.swap_kwh_day,
+                                  wiring=p.wiring)
+        self.meters = SimulatedMeters(self.sc, forecast_noise=p.forecast_noise, seed=p.noise_seed)
         self.ctrl = Controller(self.sc, self.meters, p.policy)
         T, G = self.sc.T, self.sc.G
         self.sv_c = np.zeros((T, G))
@@ -66,6 +91,11 @@ class Simulation:
         self.batt = np.zeros(T)           # kW, + discharge, - charge
         self.soc_hist = np.zeros(T)       # kWh total ledger
         self.soc_g = np.zeros((T, G))
+        self.ev = np.zeros(T)              # kW delivered to the EV hub
+        self.solar_used = np.zeros(T)      # kW of solar actually used
+        self.ch = np.zeros(T)
+        self.di = np.zeros(T)
+        self.floor_report: list[dict] = []   # one row per group and finished day
         self.mode = ["" for _ in range(T)]
         self.fcast_load = np.full(T, np.nan)       # forecast feeder load shown to DISCOM
         self.plan_imp = np.full(T, np.nan)
@@ -126,6 +156,10 @@ class Simulation:
         self.sv_c[t], self.sv_f[t] = res.sv_c, res.sv_f
         self.imp[t] = res.imp
         self.batt[t] = res.di - res.ch
+        self.ch[t], self.di[t] = res.ch, res.di
+        self.ev[t] = res.ev
+        used = res.sv_c.sum() + res.sv_f.sum() + res.ev + res.ch - res.di - res.imp
+        self.solar_used[t] = float(np.clip(used, 0.0, sc.solar[t]))
         self.soc_g[t] = res.soc
         self.soc_hist[t] = res.soc.sum()
         self.mode[t] = mode
@@ -158,7 +192,32 @@ class Simulation:
             self.batt_shifted_kwh += res.di * DT
         self.over_cap_kwh += max(res.imp - sc.gridcap[t], 0.0) * DT
         self._actions(t, res, mode, df_def, dc_def)
+        if (t + 1) % STEPS_PER_DAY == 0:
+            self._close_day(t // STEPS_PER_DAY)
         self.t += 1
+
+    def _close_day(self, d: int):
+        """Honest 95% check: record every group-day, flag and report the ones below."""
+        sc = self.sc
+        a, b = d * STEPS_PER_DAY, (d + 1) * STEPS_PER_DAY
+        want = sc.dc[a:b].sum(axis=0)
+        got = self.sv_c[a:b].sum(axis=0)
+        short = []
+        for g in range(sc.G):
+            pct = 100.0 * got[g] / want[g] if want[g] > 0 else 100.0
+            met = pct >= FLOOR_PCT - 1e-6
+            self.floor_report.append(dict(day=d + 1, group=g, tier=sc.groups[g]["tier"],
+                                          pct=float(pct), met=bool(met)))
+            if not met:
+                short.append((g, pct))
+                self.notes[g].appendleft(dict(t=b - 1, clock=clock(b - 1), kind="floor_short",
+                                              params=dict(pct=round(pct, 1)),
+                                              text=f"Yesterday you got {pct:.1f}% of your basic power, "
+                                                   f"below the {FLOOR_PCT:g}% promise."))
+        if short and self.ctrl.policy == "fair":
+            worst = min(p for _, p in short)
+            self._log(b - 1, "alert", f"95% promise not met for {len(short)} of {sc.G} home groups on day {d + 1} "
+                                      f"(lowest {worst:.1f}%): the evening limit left too little power")
 
     def _actions(self, t, res, mode, df_def, dc_def):
         sc = self.sc
@@ -197,6 +256,12 @@ class Simulation:
                 self.notes[i].appendleft(dict(
                     t=t, clock=clock(t - 1), kind="basic_dip", params=dict(minutes=m),
                     text=f"Basic supply was reduced for {m} minutes. Daily guarantee is 95 percent."))
+        if res.ev > 0.5 and sc.eve[t]:
+            acts.append(f"EV hub charging {res.ev:.0f} kW")
+        elif sc.ev is not None and sc.eve[t] and mode in ("profit", "fair"):
+            want = sc.ev_unmanaged()[t]
+            if want - res.ev > 0.5:
+                acts.append(f"EV charging moved out of peak ({want - res.ev:.0f} kW)")
         if res.di > 0.5:
             acts.append(f"battery discharging {res.di:.0f} kW")
         elif res.ch > 0.5:
@@ -247,7 +312,42 @@ class Simulation:
             solve_ms_max=float(np.max(self.solve_ms)) if self.solve_ms else 0.0,
             n_solves=len(self.solve_ms),
             actions=self.actions_count,
+            sustainability=self.sustainability(),
+            floor=self.floor_summary(),
         )
+
+    def sustainability(self) -> dict:
+        sc, up = self.sc, self.t
+        sol = float(sc.solar[:up].sum() * DT)
+        used = float(self.solar_used[:up].sum() * DT)
+        out = dict(solar_kwh=sol, solar_used_kwh=used,
+                   solar_used_pct=100.0 * used / sol if sol > 0 else 0.0,
+                   co2_avoided_kg=used * CO2_KG_PER_KWH, co2_factor_kg_per_kwh=CO2_KG_PER_KWH,
+                   battery_throughput_kwh=float((self.ch[:up] + self.di[:up]).sum() * DT),
+                   simultaneous_charge_discharge_steps=int(((self.ch[:up] > 1e-3) & (self.di[:up] > 1e-3)).sum()),
+                   ev_kwh_total=None, ev_kwh_solar_hours=None, ev_kwh_evening=None,
+                   ev_kwh_evening_unmanaged=None, ev_need_met_worst_pct=None)
+        if sc.ev is not None:
+            tod = sc.tod[:up]
+            solar_h = (tod >= SOLAR_H[0]) & (tod < SOLAR_H[1])
+            ev = self.ev[:up]
+            worst = 100.0
+            for j, done in self.ctrl.ev_state:
+                # the last night runs past the end of the run, so it is not judged
+                if j.b <= up and j.b < sc.T and j.need > 0:
+                    worst = min(worst, 100.0 * done / j.need)
+            out.update(ev_kwh_total=float(ev.sum() * DT),
+                       ev_kwh_solar_hours=float(ev[solar_h].sum() * DT),
+                       ev_kwh_evening=float(ev[sc.eve[:up]].sum() * DT),
+                       ev_kwh_evening_unmanaged=float(sc.ev_unmanaged()[:up][sc.eve[:up]].sum() * DT),
+                       ev_need_met_worst_pct=worst)
+        return out
+
+    def floor_summary(self) -> dict:
+        rows = self.floor_report
+        short = [dict(day=r["day"], tier=r["tier"], pct=round(r["pct"], 1)) for r in rows if not r["met"]]
+        return dict(floor_pct=FLOOR_PCT, group_days=len(rows), group_days_met=sum(r["met"] for r in rows),
+                    worst_day_pct=min((r["pct"] for r in rows), default=100.0), shortfall=short[:40])
 
     def run_to_end(self):
         while not self.done:

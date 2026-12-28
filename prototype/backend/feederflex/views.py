@@ -4,8 +4,8 @@ from __future__ import annotations
 import numpy as np
 
 from . import economics
-from .engine import Simulation, clock
-from .scenario import STEPS_PER_DAY, TIER_NAMES
+from .engine import FLOOR_PCT, Simulation, clock
+from .scenario import STEPS_PER_DAY, TIER_NAMES, WIRING_LABEL
 
 BAND = 0.08     # assumed forecast error band shown to the DISCOM (illustrative)
 
@@ -49,6 +49,9 @@ def series_today(sim: Simulation, day: int) -> dict:
         forecast_lo=_nn(np.where(fut, lo, np.nan)),
         forecast_hi=_nn(np.where(fut, hi, np.nan)),
         plan_import=_nn(np.where(fut, sim.plan_imp[sl], np.nan)),
+        ev_kw=_nn(np.where(done, sim.ev[sl], np.nan)) if sc.ev is not None else [None] * (b - a),
+        ev_unmanaged_kw=_nn(sc.ev_unmanaged()[sl]) if sc.ev is not None else [None] * (b - a),
+        solar_used=_nn(np.where(done, sim.solar_used[sl], np.nan)),
     )
 
 
@@ -96,6 +99,7 @@ def state(sim: Simulation, include_log: int = 60) -> dict:
             solar_kw=float(sc.solar[last]),
             battery_kw=float(sim.batt[last]),
             soc_kwh=float(sim.soc_hist[last]),
+            ev_kw=float(sim.ev[last]),
             mode=sim.mode[last],
         )
     return dict(
@@ -107,6 +111,9 @@ def state(sim: Simulation, include_log: int = 60) -> dict:
         battery=dict(kwh=sc.battery_kwh, kw=sc.battery_kw,
                      soc_pct=(100 * sim.soc_hist[last] / sc.battery_kwh) if (t and sc.battery_kwh) else 50.0),
         solar=dict(label=sc.solar_label, detail=sc.solar_detail, kwp=sc.solar_kwp),
+        wiring=dict(id=sc.wiring, label=WIRING_LABEL[sc.wiring]),
+        ev_hub=(dict(vehicles=sc.ev.n_vehicles, kwh_each=sc.ev.kwh_each, charger_kw=sc.ev.charger_kw,
+                     swap_kwh_day=sc.ev.swap_kwh_day) if sc.ev is not None else None),
         solve=dict(last_ms=sim.last_solve_ms, mean_ms=summ["solve_ms_mean"],
                    max_ms=summ["solve_ms_max"], n=summ["n_solves"]),
         metrics=summ,
@@ -115,6 +122,17 @@ def state(sim: Simulation, include_log: int = 60) -> dict:
         log=list(sim.log)[-include_log:][::-1],
         houses=house_status(sim),
     )
+
+
+def _live_notes(sim: Simulation, gi: int) -> list[dict]:
+    """A delay that is still running, so the home sees it now and not only when it ends."""
+    run = sim.run_flex_g[gi]
+    if run <= 0 or sim.t == 0:
+        return []
+    app = {"T1 poorest": "pump", "T2 low": "pump", "T3 middle": "geyser", "T4 upper": "AC"}[sim.sc.groups[gi]["tier"]]
+    return [dict(t=sim.t - 1, clock=clock(sim.t - 1), kind="delaying",
+                 params=dict(appliance=app, minutes=run * 15),
+                 text=f"Your {app} is being delayed right now ({run * 15} minutes so far).")]
 
 
 def household(sim: Simulation, hid: int) -> dict:
@@ -126,7 +144,7 @@ def household(sim: Simulation, hid: int) -> dict:
     a = day * STEPS_PER_DAY
     want = float(sc.dc[a:t, gi].sum() / g["n_hh"]) if t > a else 0.0
     got = float(sim.sv_c[a:t, gi].sum() / g["n_hh"]) if t > a else 0.0
-    # per-day basic load fraction so far today
+    # per-day basic load fraction so far today, not rounded: 94.6 is below the promise
     basic_pct = 100.0 * got / want if want > 0 else 100.0
     full_day_want = float(sc.dc[a:a + STEPS_PER_DAY, gi].sum() / g["n_hh"]) * 0.25
     bal = float(sim.soc_g[max(t - 1, 0), gi] / g["n_hh"]) if t else float(sim.ctrl.cap_g[gi] * 0.5 / g["n_hh"])
@@ -139,9 +157,10 @@ def household(sim: Simulation, hid: int) -> dict:
     return dict(
         id=hid, tier=g["tier"], group=gi,
         balance_kwh=round(bal, 3), balance_cap_kwh=round(cap_hh, 3),
-        basic_load_pct_today=round(basic_pct, 1),
-        guarantee_pct=95.0,
-        guarantee_met=basic_pct >= 95.0,
+        basic_load_pct_today=float(np.floor(basic_pct * 10) / 10),
+        guarantee_pct=FLOOR_PCT,
+        guarantee_met=bool(basic_pct >= FLOOR_PCT - 1e-6),
+        wiring=sc.wiring,
         status=status,
         fault=sim.fault,
         appliance={"T1 poorest": "pump", "T2 low": "pump", "T3 middle": "geyser", "T4 upper": "AC"}[g["tier"]],
@@ -149,6 +168,6 @@ def household(sim: Simulation, hid: int) -> dict:
         bill=dict(units=bill["units"], fee=round(bill["fee"], 1), solar_credit=round(bill["solar_credit"], 1),
                   net=round(bill["net"], 1), net_no_grant=round(bill_none["net"], 1),
                   fixed=economics.FIXED_FEE, per_unit=round(mdl["p"], 2), case="PM Surya Ghar CFA"),
-        notifications=list(sim.notes[gi])[:12],
+        notifications=(_live_notes(sim, gi) + list(sim.notes[gi]))[:12],
         clock=clock(min(t, sc.T - 1)),
     )

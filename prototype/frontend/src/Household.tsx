@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from './api'
+import { api, wiringLabel } from './api'
 import type { Any } from './api'
 import type { Lang } from './i18n'
 import { num, t } from './i18n'
@@ -10,13 +10,23 @@ export default function Household({ step, fault }: { step: number; fault: boolea
   const [h, setH] = useState<Any>(null)
   useEffect(() => { api.household(id).then(setH).catch(() => setH(null)) }, [id, step, fault])
   const L = (k: string, v?: Any) => t(lang, k, v)
+  const raw = typeof h?.basic_load_pct_today === 'number' ? h.basic_load_pct_today : 0
+  const met: boolean = h?.guarantee_met ?? raw >= 95
+  // Below the promise show one decimal, cut not rounded, so 94.96 never reads as "95".
+  const pctText = raw < 95 ? num(lang, Math.floor(raw * 10 + 1e-6) / 10, 1) : num(lang, raw, 0)
+  const notes: Any[] = Array.isArray(h?.notifications) ? h.notifications : []
+  const noteVars = (np: Any) => ({
+    appliance: np?.appliance ? L(np.appliance) : '',
+    minutes: np?.minutes != null ? num(lang, np.minutes) : '',
+    pct: typeof np?.pct === 'number' ? num(lang, np.pct, 1) : np?.pct != null ? String(np.pct) : '',
+  })
   return (
     <div className="grid" style={{ justifyItems: 'center' }}>
       <div className="row">
         <label className="f">House number (0 to 149)
           <input type="number" min={0} max={149} value={id} onChange={(e) => setId(Math.min(149, Math.max(0, +e.target.value || 0)))} />
         </label>
-        <span className="note">{h?.tier}. The phone shows what this household would see.</span>
+        <span className="note">{h?.tier}{h?.wiring ? `, home control: ${wiringLabel(null, h.wiring).toLowerCase()}` : ''}. The phone shows what this household would see.</span>
       </div>
       <div className="phone">
         <div className="bar">
@@ -31,10 +41,10 @@ export default function Household({ step, fault }: { step: number; fault: boolea
             <div style={{ color: '#5F6B7A', fontSize: 12 }}>{L('simulatedHome')} {num(lang, h.id)} , {h.clock}</div>
             <div className="pill">
               <h3>{L('basicToday')}</h3>
-              <div className={`big ${h.guarantee_met ? 'ok' : 'bad'}`}>{num(lang, h.basic_load_pct_today, 0)}%</div>
-              <div className="bar-track"><div className="bar-fill" style={{ width: `${Math.min(100, h.basic_load_pct_today)}%`, background: h.guarantee_met ? '#1F7A4D' : '#B42318' }} /></div>
+              <div className={`big ${met ? 'ok' : 'bad'}`}>{pctText}%</div>
+              <div className="bar-track"><div className="bar-fill" style={{ width: `${Math.max(0, Math.min(100, raw))}%`, background: met ? '#1F7A4D' : '#B42318' }} /></div>
               <div className="note" style={{ marginTop: 6 }}>{L('basicWhat')}</div>
-              <div className="note">{L('guarantee')}. {h.guarantee_met ? L('guaranteeMet') : L('guaranteeNot')}.</div>
+              <div className="note">{L('guarantee')}. {met ? L('guaranteeMet') : L('guaranteeNot')}.</div>
               <div style={{ marginTop: 6, fontWeight: 600 }} className={h.status === 2 ? 'bad' : h.status === 1 ? 'warn' : 'ok'}>
                 {h.fault ? L('faultOn') : h.status === 2 ? L('basicLow') : h.status === 1 ? L('flexDelayed') : L('basicOn')}
               </div>
@@ -58,11 +68,11 @@ export default function Household({ step, fault }: { step: number; fault: boolea
             </div>
             <div>
               <h3>{L('notices')}</h3>
-              {h.notifications.length === 0 && <div className="note">{L('none')}</div>}
-              {h.notifications.map((n: Any, i: number) => (
-                <div className="nt" key={i}>
+              {notes.length === 0 && <div className="note">{L('none')}</div>}
+              {notes.map((n: Any, i: number) => (
+                <div className={`nt ${n.kind === 'floor_short' ? 'nt-bad' : ''}`} key={i}>
                   <small>{n.clock}</small>
-                  {L('n_' + n.kind, { appliance: n.params.appliance ? L(n.params.appliance) : '', minutes: n.params.minutes != null ? num(lang, n.params.minutes) : '' })}
+                  {L('n_' + n.kind, noteVars(n.params))}
                 </div>
               ))}
             </div>

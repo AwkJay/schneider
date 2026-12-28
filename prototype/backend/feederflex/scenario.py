@@ -62,6 +62,113 @@ def load_public_solar(path: str, days: int, start: str = "2020-03-02") -> np.nda
     return np.clip(np.interp(fine, hours, hourly), 0.0, None)
 
 
+# ---- e-rickshaw / 2W charging hub ------------------------------------------
+# Every number here is an assumption. Energy per vehicle: about 7 to 10 units a
+# day for a lead-acid e-rickshaw (PTI 2019, Delhi; dated). We use a lower 6 kWh at
+# the wall per night as default. Charger power is at the wall (AC side).
+EV_ARRIVE_H = (18.0, 22.0)     # drivers plug in between 18:00 and 22:00
+EV_DEPART_H = 6.0              # and leave at 06:00
+SWAP_RETURN_H = (8.0, 20.0)    # swap packs come back through the day
+SOLAR_H = (9.0, 17.0)          # "solar hours" used in the EV metrics
+
+
+@dataclass
+class EVJob:
+    """One aggregated charging job: all bays for one night, or the swap rack for one day.
+
+    Energy delivered in [a, b) must reach `need`. Power at step t is at most p_max[t - a].
+    Energy delivered up to and including step t is at most cum_max[t - a] (swap packs
+    can only be charged once they are back). unmanaged[t - a] is the draw if every
+    charger starts as soon as it can."""
+    kind: str                  # "bays" or "swap"
+    a: int
+    b: int
+    need: float                # kWh at the wall
+    p_max: np.ndarray
+    cum_max: np.ndarray
+    unmanaged: np.ndarray
+    open_end: bool = False     # the real deadline is after the end of the run
+
+
+@dataclass
+class EVHub:
+    n_vehicles: int
+    kwh_each: float
+    charger_kw: float
+    swap_kwh_day: float
+    swap_kw: float
+    jobs: list
+
+
+def _ramp(T0: int, T1: int, a: int, b: int) -> np.ndarray:
+    """Fraction (0..1) of a linear return between steps T0 and T1, evaluated on [a, b)."""
+    t = np.arange(a, b)
+    return np.clip((t - T0 + 1) / max(T1 - T0, 1), 0.0, 1.0)
+
+
+def build_ev(seed: int, days: int, n: int, kwh_each: float, charger_kw: float,
+             swap_kwh_day: float) -> EVHub | None:
+    """Own random generator, so the household demand arrays never change."""
+    if n <= 0 and swap_kwh_day <= 0:
+        return None
+    T = STEPS_PER_DAY * days
+    rng = np.random.default_rng(seed + 1000)
+    jobs = []
+    s0, s1 = int(EV_ARRIVE_H[0] / DT), int(EV_ARRIVE_H[1] / DT)
+    dep = int(EV_DEPART_H / DT)
+    for d in range(days):
+        if n <= 0:
+            break
+        base = d * STEPS_PER_DAY
+        a = base + s0
+        b_full = base + STEPS_PER_DAY + dep
+        b = min(b_full, T)
+        arr = base + rng.integers(s0, s1 + 1, size=n)
+        steps_each = int(np.ceil(kwh_each / (charger_kw * DT)))
+        p_max = np.zeros(b - a)
+        unm = np.zeros(b - a)
+        for x in arr:
+            p_max[x - a:] += charger_kw
+            e = kwh_each
+            for t in range(x, min(x + steps_each, b)):
+                k = min(charger_kw, e / DT)
+                unm[t - a] += k
+                e -= k * DT
+        if b < b_full:      # last night runs past the end of the run: scale the need
+            need = float(min(n * kwh_each, unm.sum() * DT))
+        else:
+            need = n * kwh_each
+        jobs.append(EVJob("bays", a, b, need, p_max, np.full(b - a, np.inf), unm, b < b_full))
+    if swap_kwh_day > 0:
+        swap_kw = max(3.0, swap_kwh_day / 5.0)
+        r0, r1 = int(SWAP_RETURN_H[0] / DT), int(SWAP_RETURN_H[1] / DT)
+        for d in range(days):
+            base = d * STEPS_PER_DAY
+            a, b_full = base + dep, base + STEPS_PER_DAY + dep
+            b = min(b_full, T)
+            cum = swap_kwh_day * _ramp(base + r0, base + r1, a, b)
+            unm, done = np.zeros(b - a), 0.0
+            for k in range(b - a):
+                x = min(swap_kw, max(cum[k] - done, 0.0) / DT)
+                unm[k], done = x, done + x * DT
+            need = float(min(swap_kwh_day, done)) if b < b_full else swap_kwh_day
+            jobs.append(EVJob("swap", a, b, need, np.full(b - a, swap_kw), cum, unm, b < b_full))
+    else:
+        swap_kw = 0.0
+    return EVHub(n, kwh_each, charger_kw, swap_kwh_day, swap_kw, jobs)
+
+
+WIRINGS = ("meter_cap", "hub_only")
+WIRING_LABEL = {
+    "meter_cap": "Smart-meter cap per home",
+    "hub_only": "Switches at hub and heavy appliances only",
+}
+# hub_only: the controller can only switch the hub chargers and the heavy-appliance
+# spurs of the T3/T4 homes (geysers, ACs). Anything else is shed by the feeder as a
+# whole, the same share for every home.
+CONTROLLABLE_FLEX_TIERS = ("T3 middle", "T4 upper")
+
+
 @dataclass
 class Scenario:
     dem: np.ndarray            # (T, G) kW
@@ -77,6 +184,23 @@ class Scenario:
     solar_label: str = "simulated"
     solar_detail: str = ""
     hours: np.ndarray = field(default=None)
+    ev: EVHub | None = None
+    wiring: str = "meter_cap"
+
+    @property
+    def ctl_flex(self) -> np.ndarray:
+        """(G,) True where the flexible load can be switched under the chosen wiring."""
+        if self.wiring == "meter_cap":
+            return np.ones(self.G, dtype=bool)
+        return np.array([g["tier"] in CONTROLLABLE_FLEX_TIERS for g in self.groups])
+
+    def ev_unmanaged(self) -> np.ndarray:
+        """(T,) kW the hub would draw with no control at all."""
+        out = np.zeros(self.T)
+        if self.ev:
+            for j in self.ev.jobs:
+                out[j.a:j.b] += j.unmanaged
+        return out
 
     @property
     def T(self) -> int:
@@ -117,7 +241,9 @@ class Scenario:
 
 def build(seed: int = 42, days: int = 7, battery_kwh: float = 20.0,
           battery_kw: float | None = None, solar_kwp: float = 60.0,
-          evening_cap_kw: float = 14.0, solar_source: str = "auto") -> Scenario:
+          evening_cap_kw: float = 14.0, solar_source: str = "auto",
+          ev_vehicles: int = 0, ev_kwh_each: float = 6.0, ev_charger_kw: float = 1.2,
+          swap_kwh_day: float = 0.0, wiring: str = "meter_cap") -> Scenario:
     """solar_source: 'simulated', 'public' or 'auto' (public if a csv exists)."""
     T = STEPS_PER_DAY * days
     hours = np.arange(T) * DT
@@ -168,7 +294,11 @@ def build(seed: int = 42, days: int = 7, battery_kwh: float = 20.0,
     gridcap[(tod >= EVENING_START) & (tod < EVENING_END)] = float(evening_cap_kw)
 
     kw = float(battery_kw) if battery_kw else max(10.0, 0.25 * float(battery_kwh))
+    if wiring not in WIRINGS:
+        raise ValueError(f"wiring must be one of {WIRINGS}")
+    ev = build_ev(seed, days, int(ev_vehicles), float(ev_kwh_each), float(ev_charger_kw),
+                  float(swap_kwh_day))
     return Scenario(dem=dem, crit=crit, solar=solar, gridcap=gridcap, groups=groups,
                     days=days, battery_kwh=float(battery_kwh), battery_kw=kw,
                     solar_kwp=float(solar_kwp), evening_cap_kw=float(evening_cap_kw),
-                    solar_label=label, solar_detail=detail, hours=hours)
+                    solar_label=label, solar_detail=detail, hours=hours, ev=ev, wiring=wiring)
