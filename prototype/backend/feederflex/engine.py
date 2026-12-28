@@ -62,6 +62,7 @@ class Params:
     swap_kwh_day: float = 0.0
     forecast_noise: float = 0.0
     noise_seed: int = 7
+    ev_premium_rs: float = 200.0     # profit-first only: what it earns for charging at plug-in
 
     def key(self):
         return tuple(sorted(asdict(self).items()))
@@ -83,7 +84,7 @@ class Simulation:
                                   ev_charger_kw=p.ev_charger_kw, swap_kwh_day=p.swap_kwh_day,
                                   wiring=p.wiring)
         self.meters = SimulatedMeters(self.sc, forecast_noise=p.forecast_noise, seed=p.noise_seed)
-        self.ctrl = Controller(self.sc, self.meters, p.policy)
+        self.ctrl = Controller(self.sc, self.meters, p.policy, ev_premium=p.ev_premium_rs)
         T, G = self.sc.T, self.sc.G
         self.sv_c = np.zeros((T, G))
         self.sv_f = np.zeros((T, G))
@@ -130,11 +131,11 @@ class Simulation:
         if active:
             self.ctrl.invalidate()
             self._log(self.t, "alert",
-                      "Controller fault. Basic circuits stay on (never switched). "
-                      "Flexible loads unmanaged, battery on local rule.")
+                      "Controller fault. Meter caps lifted and EV chargers unmanaged; the battery "
+                      "follows its local rule and any shortfall is shared equally by all homes.")
             for g in range(self.sc.G):
                 self.notes[g].appendleft(dict(t=self.t, clock=clock(self.t), kind="fault",
-                                              params={}, text="Controller offline. Your lights stay on."))
+                                              params={}, text="Controller offline. Supply may be cut, the same for every home."))
         else:
             self._log(self.t, "info", "Controller restored. Re-planning from next step.")
             for g in range(self.sc.G):
@@ -269,7 +270,7 @@ class Simulation:
         if mode in ("profit", "fair") and sc.eve[t] and res.imp >= sc.gridcap[t] - 0.05:
             acts.append(f"feeder import held at limit {sc.gridcap[t]:g} kW")
         if mode == "fallback":
-            acts.append("local fallback: loads unmanaged, basic circuits on")
+            acts.append("local fallback: caps lifted, loads unmanaged, shortfall shared equally")
         if acts:
             self.actions_count += len(acts)
             self._log(t, "alert" if mode == "fallback" else "action", "; ".join(acts))
@@ -322,7 +323,10 @@ class Simulation:
         used = float(self.solar_used[:up].sum() * DT)
         out = dict(solar_kwh=sol, solar_used_kwh=used,
                    solar_used_pct=100.0 * used / sol if sol > 0 else 0.0,
+                   # gross: all solar used on the feeder, not only what the controller adds.
+                   # compare() adds the difference against no control.
                    co2_avoided_kg=used * CO2_KG_PER_KWH, co2_factor_kg_per_kwh=CO2_KG_PER_KWH,
+                   solar_export_allowed=False,
                    battery_throughput_kwh=float((self.ch[:up] + self.di[:up]).sum() * DT),
                    simultaneous_charge_discharge_steps=int(((self.ch[:up] > 1e-3) & (self.di[:up] > 1e-3)).sum()),
                    ev_kwh_total=None, ev_kwh_solar_hours=None, ev_kwh_evening=None,

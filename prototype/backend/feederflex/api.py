@@ -172,8 +172,9 @@ def compare(evening_cap_kw: float = SHORTAGE_CAP_KW, battery_kwh: float = 20.0, 
 
 @app.get("/api/economics/hub")
 def econ_hub(ev_vehicles: int = 15, ev_kwh_each: float = 6.0, swap_kwh_day: float = 20.0,
-             battery_kwh: float = 20.0):
-    return economics.hub_model(ev_vehicles, ev_kwh_each, swap_kwh_day, battery_kwh)
+             battery_kwh: float = 0.0, fee_rs_per_kwh: float = 3.0, existing_hub: bool = True):
+    return economics.hub_model(ev_vehicles, ev_kwh_each, swap_kwh_day, battery_kwh,
+                               fee_rs_per_kwh=fee_rs_per_kwh, existing_hub=existing_hub)
 
 
 @app.get("/api/capsweep")

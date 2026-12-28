@@ -63,7 +63,7 @@ export default function Compare({ sim }: { sim: Any }) {
           <table>
             <thead><tr><th>Policy</th><th className="r">Energy not served (kWh)</th><th className="r">Fairness gap (min)</th><th className="r">Worst basic served (%)</th>
               <th className="r">Interruptions</th><th className="r">Peak evening import (kW)</th>
-              <th className="r">Promise kept (group-days)</th><th className="r">Solar used (%)</th><th className="r">EV kWh in evening peak</th>
+              <th className="r">Promise kept (group-days)</th><th className="r">Solar used (%)</th><th className="r">Extra CO2 vs no control (kg)</th><th className="r">EV kWh in evening peak</th>
               <th className="r">Solve (ms)</th></tr></thead>
             <tbody>
               {POLS.map((p) => {
@@ -80,6 +80,7 @@ export default function Compare({ sim }: { sim: Any }) {
                     <td className={`r ${fl?.group_days != null ? (fl.group_days_met === fl.group_days ? 'ok' : 'warn') : ''}`}>
                       {fl?.group_days != null ? `${fl.group_days_met ?? 0}/${fl.group_days}` : '-'}</td>
                     <td className="r">{fmt(su?.solar_used_pct)}</td>
+                    <td className="r">{fmt(su?.co2_extra_vs_no_control_kg)}</td>
                     <td className="r">{fmt(su?.ev_kwh_evening)}</td>
                     <td className="r">{r.solve_ms_mean ? r.solve_ms_mean.toFixed(0) : '-'}</td></tr>
                 )

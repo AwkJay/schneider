@@ -154,6 +154,24 @@ def household(sim: Simulation, hid: int) -> dict:
     mdl_none = economics.model(sc.solar_kwp, sc.battery_kwh, case="none")
     bill_none = economics.tier_bill(g["tier"], mdl_none)
     status = house_status(sim)[hid]
+    # the power limit the smart meter enforces for this home right now (kW per home)
+    cap_now = None
+    if t > 0 and sim.mode[t - 1] in ("profit", "fair"):
+        served = float((sim.sv_c[t - 1, gi] + sim.sv_f[t - 1, gi]) / g["n_hh"])
+        want = float(sc.dem[t - 1, gi] / g["n_hh"])
+        if served < want - 1e-6:
+            cap_now = round(served, 2)
+    if sc.ev is not None:
+        hub = economics.hub_model(sc.ev.n_vehicles, sc.ev.kwh_each, sc.ev.swap_kwh_day, sc.battery_kwh)
+        bill_out = dict(mode="hub", units=bill["units"], fee=0.0, solar_credit=0.0, net=0.0,
+                        net_no_grant=0.0, fixed=0.0, per_unit=0.0, case="EV hub",
+                        hub_fee_rs_per_kwh=hub["fee_rs_per_kwh"], hub_covered_pct=round(hub["covered_pct"]),
+                        gap_month_per_feeder=round(hub["gap_month"]))
+    else:
+        bill_out = dict(mode="coop", units=bill["units"], fee=round(bill["fee"], 1),
+                        solar_credit=round(bill["solar_credit"], 1), net=round(bill["net"], 1),
+                        net_no_grant=round(bill_none["net"], 1), fixed=economics.FIXED_FEE,
+                        per_unit=round(mdl["p"], 2), case="PM Surya Ghar CFA")
     return dict(
         id=hid, tier=g["tier"], group=gi,
         balance_kwh=round(bal, 3), balance_cap_kwh=round(cap_hh, 3),
@@ -165,9 +183,8 @@ def household(sim: Simulation, hid: int) -> dict:
         fault=sim.fault,
         appliance={"T1 poorest": "pump", "T2 low": "pump", "T3 middle": "geyser", "T4 upper": "AC"}[g["tier"]],
         flex_delayed_now=status == 1,
-        bill=dict(units=bill["units"], fee=round(bill["fee"], 1), solar_credit=round(bill["solar_credit"], 1),
-                  net=round(bill["net"], 1), net_no_grant=round(bill_none["net"], 1),
-                  fixed=economics.FIXED_FEE, per_unit=round(mdl["p"], 2), case="PM Surya Ghar CFA"),
+        bill=bill_out,
+        power_limit_kw_now=cap_now,
         notifications=(_live_notes(sim, gi) + list(sim.notes[gi]))[:12],
         clock=clock(min(t, sc.T - 1)),
     )

@@ -94,3 +94,39 @@ def test_hub_economics_is_labelled_and_positive():
     m = economics.hub_model()
     assert m["capex"] > 0 and 0 <= m["covered_pct"] <= 100
     assert "assumption" in m["note"].lower()
+
+
+def test_ev_never_outranks_basic_load():
+    """Heavy hub (30 vehicles x 10 kWh) at a tight limit: the fair rule must not charge
+    EVs in the evening while homes lose basic load."""
+    s = run(Params(policy="fair", evening_cap_kw=20.0, ev_vehicles=30, ev_kwh_each=10.0, days=3))
+    sc = s.sc
+    eve = sc.eve[:s.t]
+    basic_short = (sc.dc[:s.t] - s.sv_c[:s.t]).sum(axis=1) > 0.05
+    both = eve & basic_short & (s.ev[:s.t] > 0.05)
+    assert both.sum() == 0
+
+
+def test_fallback_shares_shortfall_equally():
+    from feederflex.engine import Simulation
+    s = Simulation(Params(policy="fair", evening_cap_kw=14.0, days=1))
+    s.step(72)
+    s.set_fault(True)
+    s.step(20)
+    t = 80
+    frac = (s.sv_c[t] + s.sv_f[t]) / s.sc.dem[t]
+    assert frac.max() - frac.min() < 1e-6
+
+
+def test_profit_premium_sensitivity_is_monotone():
+    lo = run(Params(policy="profit", evening_cap_kw=25.0, ev_premium_rs=0.0, **{k: v for k, v in HUB.items() if k != "evening_cap_kw"})).summary()
+    hi = run(Params(policy="profit", evening_cap_kw=25.0, ev_premium_rs=200.0, **{k: v for k, v in HUB.items() if k != "evening_cap_kw"})).summary()
+    assert lo["dark_min_avg_per_evening"][T1] < hi["dark_min_avg_per_evening"][T1]
+
+
+def test_compare_reports_co2_against_no_control():
+    from feederflex import compare as C
+    r = C.compare(Params(evening_cap_kw=20.0, days=2))
+    su = r["policies"]["fair"]["sustainability"]
+    assert su["co2_extra_vs_no_control_kg"] == pytest.approx(su["solar_used_extra_kwh"] * su["co2_factor_kg_per_kwh"])
+    assert r["policies"]["none"]["sustainability"]["co2_extra_vs_no_control_kg"] == 0

@@ -49,6 +49,13 @@ export default function Household({ step, fault }: { step: number; fault: boolea
                 {h.fault ? L('faultOn') : h.status === 2 ? L('basicLow') : h.status === 1 ? L('flexDelayed') : L('basicOn')}
               </div>
             </div>
+            {h.power_limit_kw_now != null && !h.fault && (
+              <div className="pill">
+                <h3>{L('limitNow')}</h3>
+                <div style={{ fontSize: 22, fontWeight: 600 }}>{num(lang, h.power_limit_kw_now * 1000, 0)} W</div>
+                <div className="note">{L('limitNote')}</div>
+              </div>
+            )}
             <div className="pill">
               <h3>{L('balance')}</h3>
               <div style={{ fontSize: 22, fontWeight: 600 }}>{num(lang, h.balance_kwh, 2)} kWh</div>
@@ -56,6 +63,12 @@ export default function Household({ step, fault }: { step: number; fault: boolea
             </div>
             <div className="pill">
               <h3>{L('bill')}</h3>
+              {h.bill?.mode === 'hub' ? (
+                <div>
+                  <div style={{ fontSize: 22, fontWeight: 600 }}>₹ 0</div>
+                  <div className="note">{L('hubBillNote')}</div>
+                </div>
+              ) : (<>
               <table>
                 <tbody>
                   <tr><td>{num(lang, h.bill.units)} {L('units')}</td><td className="r">₹ {num(lang, h.bill.fee, 0)}</td></tr>
@@ -65,6 +78,7 @@ export default function Household({ step, fault }: { step: number; fault: boolea
                 </tbody>
               </table>
               <div className="note" style={{ marginTop: 4 }}>{L('billNote')}</div>
+              </>)}
             </div>
             <div>
               <h3>{L('notices')}</h3>

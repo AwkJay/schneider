@@ -12,7 +12,8 @@
   "ev_charger_kw": 1.2,
   "swap_kwh_day": 0.0,
   "forecast_noise": 0.0,
-  "noise_seed": 7
+  "noise_seed": 7,
+  "ev_premium_rs": 200.0
  },
  "solar_label": "simulated",
  "caps": [
@@ -55,10 +56,10 @@
    },
    "fair": {
     "dark_min": {
-     "T1 poorest": 32.48492898049154,
+     "T1 poorest": 32.484928980491595,
      "T2 low": 36.54065422861528,
      "T3 middle": 39.087911481166486,
-     "T4 upper": 35.199301415905815
+     "T4 upper": 35.19930141590577
     },
     "ens_kwh": 614.3172198337181,
     "floor_days_met": 82,

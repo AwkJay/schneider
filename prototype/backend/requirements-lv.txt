@@ -1,0 +1,1 @@
+pandapower>=3.0     # only for scripts/lv_check.py

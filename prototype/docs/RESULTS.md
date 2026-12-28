@@ -250,3 +250,147 @@ Without the shared battery: capex Rs 473,000, cost Rs 14,751/month, covers 45%, 
 ### Still not modelled
 
 - Single seed, single feeder. No LV power flow, voltage or phase imbalance (a pandapower LV check is the next step). Rebound after a delay is not modelled. EV energy per vehicle and the hub fee are assumptions. Whether a given smart meter can set a load cap remotely must be checked with the DISCOM.
+
+
+## Update 2, 28-29 Dec 2026: after an independent judge review
+
+Four reviewers (grid engineer, investor, code reviewer, social-impact judge) scored the branch 58 to 68 out of 100. Their main points and what changed:
+
+- **The 229-minute headline rested on one assumption.** Profit-first values charging at plug-in at Rs 200/kWh (`ev_premium_rs`). At Rs 0 or 50 it gives 34 minutes. The headline is now against no control (142 to 0 with the hub, 178 to 32 without). Profit-first stays only as the misuse case, with the premium sweep below.
+- **EV deadlines outranked basic load.** The cost of a vehicle not being ready was Rs 3000/kWh, above basic load (Rs 120). It is now Rs 100: above flexible home load, below basic load. A test checks that no EV charges in the evening while any home is short of basic load.
+- **The real-time correction never gave spare room back.** When the forecast was too high, the controller now serves basic load first, then flexible load. With 20% forecast error at 20 kW, the poorest tier now gets 3 minutes instead of 12.
+- **The fail-safe was not fair.** When the controller is down, the shortfall is now shared equally by every home (the app and the log say so). Under hub_only wiring, no control and greedy no longer favour any tier.
+- **The daily 95% total used true demand.** It now uses metered demand so far plus the forecast for the rest of the day.
+- **CO2 was gross.** The app labels it "CO2 from solar used (gross)". Compare shows the extra against no control: 120 kWh and 86 kg a week in the hub case. Solar export is not modelled.
+- **Costs.** Updated with sources where found (EVIDENCE.md rows 16 to 19). The default hub case now has no battery and assumes an existing charging hub is upgraded. The household app shows no new fee in the hub case.
+- **Voltage and phase balance.** New `scripts/lv_check.py` (pandapower, assumed network): see below.
+- **Tests.** 40 pass.
+
+### No hub, 14 kW and 20 kW (the original feeder, re-run)
+
+| case | T1 | T2 | T3 | T4 | ENS kWh | promise kept (group-days) | worst day % | EV kWh 18-23 h | EV kWh 9-17 h | worst vehicle ready % | solar used % |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 14.0 kW none | 178 | 178 | 178 | 178 | 735 | 0/84 | 77.6 | - | - | - | 54 |
+| 14.0 kW greedy | 125 | 101 | 63 | 9 | 614 | 21/84 | 83.7 | - | - | - | 54 |
+| 14.0 kW profit | 263 | 0 | 0 | 0 | 614 | 63/84 | 66.0 | - | - | - | 59 |
+| 14.0 kW fair | 32 | 37 | 39 | 35 | 614 | 82/84 | 88.8 | - | - | - | 59 |
+| 20.0 kW none | 133 | 133 | 133 | 133 | 548 | 0/84 | 82.9 | - | - | - | 54 |
+| 20.0 kW greedy | 75 | 47 | 14 | 0 | 428 | 47/84 | 89.6 | - | - | - | 54 |
+| 20.0 kW profit | 75 | 0 | 0 | 0 | 428 | 77/84 | 68.6 | - | - | - | 59 |
+| 20.0 kW fair | 0 | 0 | 0 | 0 | 428 | 84/84 | 100.0 | - | - | - | 59 |
+
+### EV hub preset, smart-meter caps, 25 kW
+
+| case | T1 | T2 | T3 | T4 | ENS kWh | promise kept (group-days) | worst day % | EV kWh 18-23 h | EV kWh 9-17 h | worst vehicle ready % | solar used % |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| none | 142 | 142 | 142 | 142 | 586 | 0/84 | 81.9 | 206 | 93 | 100 | 57 |
+| greedy | 86 | 60 | 23 | 0 | 466 | 42/84 | 88.4 | 206 | 93 | 100 | 57 |
+| profit | 229 | 4 | 0 | 0 | 598 | 63/84 | 68.0 | 338 | 94 | 100 | 63 |
+| fair | 0 | 0 | 0 | 0 | 284 | 84/84 | 100.0 | 0 | 98 | 100 | 63 |
+
+### Same hub, switches at hub and heavy appliances only, 25 kW
+
+| case | T1 | T2 | T3 | T4 | ENS kWh | promise kept (group-days) | worst day % | EV kWh 18-23 h | EV kWh 9-17 h | worst vehicle ready % | solar used % |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| none | 142 | 142 | 142 | 142 | 586 | 0/84 | 81.9 | 206 | 93 | 100 | 57 |
+| greedy | 113 | 113 | 113 | 113 | 466 | 0/84 | 85.1 | 206 | 93 | 100 | 57 |
+| profit | 20 | 20 | 20 | 20 | 450 | 84/84 | 96.3 | 190 | 94 | 100 | 63 |
+| fair | 0 | 0 | 0 | 0 | 284 | 84/84 | 100.0 | 0 | 101 | 100 | 63 |
+
+### Smart-meter caps against switches at hub and heavy appliances only
+
+| case | T1 | T2 | T3 | T4 | ENS kWh | promise kept (group-days) | worst day % | EV kWh 18-23 h | EV kWh 9-17 h | worst vehicle ready % | solar used % |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 14 kW profit meter_cap | 263 | 0 | 0 | 0 | 614 | 63/84 | 66.0 | - | - | - | 59 |
+| 14 kW profit hub_only | 73 | 73 | 72 | 72 | 614 | 0/84 | 89.8 | - | - | - | 59 |
+| 14 kW fair meter_cap | 32 | 37 | 39 | 35 | 614 | 82/84 | 88.8 | - | - | - | 59 |
+| 14 kW fair hub_only | 73 | 73 | 72 | 72 | 614 | 0/84 | 89.7 | - | - | - | 59 |
+| 20 kW + hub profit meter_cap | 258 | 68 | 0 | 0 | 688 | 52/84 | 66.0 | 276 | 94 | 100 | 63 |
+| 20 kW + hub profit hub_only | 65 | 65 | 64 | 64 | 586 | 0/84 | 91.0 | 174 | 94 | 100 | 63 |
+| 20 kW + hub fair meter_cap | 0 | 0 | 0 | 0 | 428 | 84/84 | 100.0 | 0 | 98 | 100 | 63 |
+| 20 kW + hub fair hub_only | 13 | 13 | 13 | 13 | 428 | 84/84 | 96.9 | 0 | 101 | 100 | 63 |
+
+### Hub with no shared battery (smart charging and meter caps only)
+
+| case | T1 | T2 | T3 | T4 | ENS kWh | promise kept (group-days) | worst day % | EV kWh 18-23 h | EV kWh 9-17 h | worst vehicle ready % | solar used % |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 25 kW none | 142 | 142 | 142 | 142 | 586 | 0/84 | 81.9 | 206 | 93 | 100 | 57 |
+| 25 kW profit | 238 | 90 | 0 | 0 | 665 | 44/84 | 68.0 | 285 | 94 | 100 | 58 |
+| 25 kW fair | 3 | 2 | 3 | 2 | 404 | 84/84 | 97.4 | 0 | 92 | 100 | 58 |
+| 30 kW none | 115 | 115 | 115 | 115 | 476 | 0/84 | 85.1 | 240 | 93 | 100 | 57 |
+| 30 kW profit | 210 | 30 | 0 | 0 | 573 | 55/84 | 69.9 | 338 | 94 | 100 | 58 |
+| 30 kW fair | 0 | 0 | 0 | 0 | 276 | 84/84 | 100.0 | 0 | 93 | 100 | 58 |
+
+### Limit sweep with the hub, smart-meter caps
+
+| case | T1 | T2 | T3 | T4 | ENS kWh | promise kept (group-days) | worst day % | EV kWh 18-23 h | EV kWh 9-17 h | worst vehicle ready % | solar used % |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 20 kW none | 170 | 170 | 171 | 171 | 704 | 0/84 | 78.6 | 170 | 93 | 100 | 57 |
+| 20 kW profit | 258 | 68 | 0 | 0 | 688 | 52/84 | 66.0 | 276 | 94 | 100 | 63 |
+| 20 kW fair | 0 | 0 | 0 | 0 | 428 | 84/84 | 100.0 | 0 | 98 | 100 | 63 |
+| 30 kW none | 115 | 115 | 115 | 115 | 476 | 0/84 | 85.1 | 240 | 93 | 100 | 57 |
+| 30 kW profit | 169 | 0 | 0 | 0 | 487 | 66/84 | 70.0 | 372 | 94 | 100 | 63 |
+| 30 kW fair | 0 | 0 | 0 | 0 | 156 | 84/84 | 100.0 | 0 | 95 | 100 | 63 |
+| 40.7 kW none | 65 | 65 | 65 | 65 | 269 | 0/84 | 91.2 | 309 | 93 | 100 | 57 |
+| 40.7 kW profit | 14 | 0 | 0 | 0 | 239 | 81/84 | 84.0 | 400 | 94 | 100 | 63 |
+| 40.7 kW fair | 0 | 0 | 0 | 0 | 1 | 84/84 | 100.0 | 0 | 93 | 100 | 63 |
+
+### Forecast error (fair rule), one noise seed each
+
+| case | T1 | T2 | T3 | T4 | ENS kWh | promise kept (group-days) | worst day % | EV kWh 18-23 h | EV kWh 9-17 h | worst vehicle ready % | solar used % |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| 20 kW, error 0% | 0 | 0 | 0 | 0 | 428 | 84/84 | 100.0 | - | - | - | 59 |
+| 20 kW, error 5% | 2 | 2 | 2 | 2 | 430 | 84/84 | 98.7 | - | - | - | 58 |
+| 20 kW, error 10% | 4 | 4 | 4 | 4 | 430 | 84/84 | 97.9 | - | - | - | 58 |
+| 20 kW, error 20% | 3 | 4 | 4 | 4 | 430 | 84/84 | 98.3 | - | - | - | 58 |
+| 25 kW + hub, error 0% | 0 | 0 | 0 | 0 | 284 | 84/84 | 100.0 | 0 | 98 | 100 | 63 |
+| 25 kW + hub, error 5% | 0 | 0 | 0 | 0 | 289 | 84/84 | 100.0 | 0 | 95 | 100 | 62 |
+| 25 kW + hub, error 10% | 0 | 0 | 0 | 0 | 293 | 84/84 | 100.0 | 0 | 97 | 100 | 62 |
+| 25 kW + hub, error 20% | 0 | 0 | 0 | 0 | 291 | 84/84 | 100.0 | 0 | 97 | 100 | 62 |
+
+### Profit-first depends on its EV premium (hub, 25 kW, T1 minutes dark)
+
+| EV premium Rs/kWh | 0 | 50 | 100 | 200 |
+|---|---|---|---|---|
+| T1 minutes | 34 | 34 | 101 | 229 |
+
+### Other random seeds (T1 minutes dark per evening)
+
+| case | seed 42 | seed 1 | seed 2 | seed 3 | seed 4 |
+|---|---|---|---|---|---|
+| hub 25 kW, no control | 142 | 145 | 150 | 145 | 141 |
+| hub 25 kW, fair rule | 0 | 0 | 0 | 0 | 0 |
+| 14 kW, no control | 178 | 179 | 184 | 181 | 178 |
+| 14 kW, fair rule | 32 | 34 | 42 | 39 | 34 |
+
+What the controller adds, hub preset, 7 days: 120 kWh more solar used than no control, 86 kg CO2 (solar export not modelled).
+
+Sustainability, hub preset, fair rule, 7 days: solar used 1438 of 2293 kWh (63%), CO2 avoided 1030 kg at 0.716 kg/kWh.
+
+### Hub economics (mostly assumptions, see economics.py)
+
+| case | capex Rs | cost Rs/month | fee Rs/kWh | hub fee + DF incentive Rs/month | covered % | break-even fee Rs/kWh | gap Rs/month per transformer |
+|---|---|---|---|---|---|---|---|
+| existing hub upgraded, no battery | 649,000 | 11,077 | 2 | 7,208 | 65 | 3.17 | 3,869 |
+| existing hub upgraded, no battery | 649,000 | 11,077 | 3 | 10,508 | 95 | 3.17 | 569 |
+| existing hub upgraded, 20 kWh battery | 1,364,000 | 25,734 | 2 | 7,208 | 28 | 7.61 | 18,526 |
+| existing hub upgraded, 20 kWh battery | 1,364,000 | 25,734 | 3 | 10,508 | 41 | 7.61 | 15,226 |
+| new hub (attendant, rent), no battery | 649,000 | 31,077 | 2 | 7,208 | 23 | 9.23 | 23,869 |
+| new hub (attendant, rent), no battery | 649,000 | 31,077 | 3 | 10,508 | 34 | 9.23 | 20,569 |
+
+### Low-voltage check (assumed network, `scripts/lv_check.py`)
+
+Evening of day 6, 18:00-23:00, 20 steps. Network: see the docstring (assumed).
+| case | lowest voltage (pu) | steps below 0.94 pu | worst unbalance (%) | worst-phase transformer loading (%) | evening losses (kWh) |
+|---|---|---|---|---|---|
+| no hub, every load as wanted, no limit | 1.002 | 0 of 20 | 0.5 | 69 | 4.1 |
+| hub on one phase, unmanaged, no limit | 0.817 | 14 of 20 | 4.9 | 132 | 15.8 |
+| hub spread on 3 phases, unmanaged, no limit | 0.972 | 0 of 20 | 0.5 | 84 | 7.6 |
+| hub on one phase, fair rule at 25 kW | 1.019 | 0 of 20 | 0.3 | 35 | 2.6 |
+| hub spread on 3 phases, fair rule at 25 kW | 1.019 | 0 of 20 | 0.3 | 35 | 2.6 |
+
+What it says: an unmanaged hub on one phase at the end of a 400 m feeder takes the tail voltage to 0.82 pu (the CEA limit is 0.94) and loads that phase of a 100 kVA transformer to 132%. With the fair rule at 25 kW, EV charging leaves the evening, and the lowest voltage is 1.02 pu with 35% loading. Evening losses fall from 15.8 to 2.6 kWh, partly because less load is served in the evening. The network is assumed, not surveyed, and homes are spread evenly along the feeders.
+
+### Still not modelled
+
+Deferred pumps, geysers and ACs are counted as not served, not moved (only EV and swap-rack energy moves). The evening limit is known in advance. No export of solar. Per-home meter trips are not simulated: the cap is applied to each group of homes as a smooth limit.

@@ -55,15 +55,35 @@ if __name__ == "__main__":
           [(f"{c:g} kW{' + hub' if h else ''}, error {n:.0%}",
             Params(policy="fair", evening_cap_kw=c, forecast_noise=n, **(HUB if h else {})))
            for c, h in ((20.0, False), (EV_HUB_CAP_KW, True)) for n in (0.0, 0.05, 0.10, 0.20)])
+    print("\n### Profit-first depends on its EV premium (hub, 25 kW, T1 minutes dark)\n")
+    print("| EV premium Rs/kWh | 0 | 50 | 100 | 200 |\n|---|---|---|---|---|")
+    vals = [run(Params(policy="profit", evening_cap_kw=EV_HUB_CAP_KW, ev_premium_rs=x, **HUB)).summary()
+            ["dark_min_avg_per_evening"][TIER_NAMES[0]] for x in (0.0, 50.0, 100.0, 200.0)]
+    print("| T1 minutes | " + " | ".join(f"{v:.0f}" for v in vals) + " |")
+    print("\n### Other random seeds (T1 minutes dark per evening)\n")
+    print("| case | " + " | ".join(f"seed {s_}" for s_ in (42, 1, 2, 3, 4)) + " |\n|---|---|---|---|---|---|")
+    for name, kw in (("hub 25 kW, no control", dict(policy="none", evening_cap_kw=EV_HUB_CAP_KW, **HUB)),
+                     ("hub 25 kW, fair rule", dict(policy="fair", evening_cap_kw=EV_HUB_CAP_KW, **HUB)),
+                     ("14 kW, no control", dict(policy="none", evening_cap_kw=14.0)),
+                     ("14 kW, fair rule", dict(policy="fair", evening_cap_kw=14.0))):
+        v = [run(Params(seed=s_, **kw)).summary()["dark_min_avg_per_evening"][TIER_NAMES[0]] for s_ in (42, 1, 2, 3, 4)]
+        print(f"| {name} | " + " | ".join(f"{x:.0f}" for x in v) + " |", flush=True)
+    m0 = run(Params(policy="none", evening_cap_kw=EV_HUB_CAP_KW, **HUB)).summary()["sustainability"]
     m = run(Params(policy="fair", evening_cap_kw=EV_HUB_CAP_KW, **HUB)).summary()["sustainability"]
+    extra = m["solar_used_kwh"] - m0["solar_used_kwh"]
+    print(f"\nWhat the controller adds, hub preset, 7 days: {extra:.0f} kWh more solar used than no control, "
+          f"{extra * m['co2_factor_kg_per_kwh']:.0f} kg CO2 (solar export not modelled).")
     print(f"\nSustainability, hub preset, fair rule, 7 days: solar used {m['solar_used_kwh']:.0f} of "
           f"{m['solar_kwh']:.0f} kWh ({m['solar_used_pct']:.0f}%), CO2 avoided {m['co2_avoided_kg']:.0f} kg "
           f"at {m['co2_factor_kg_per_kwh']} kg/kWh.")
-    e = economics.hub_model()
-    print(f"\nHub economics (assumptions): capex Rs {e['capex']:,.0f} (Rs {e['capex_per_home']:,.0f} per home), "
-          f"cost Rs {e['cost_month']:,.0f}/month, hub fee Rs {e['fee_rs_per_kwh']}/kWh on {e['hub_kwh_month']:,.0f} "
-          f"kWh/month = Rs {e['revenue_month']:,.0f}/month, covers {e['covered_pct']:.0f}%. "
-          f"Gap shared by 150 homes: Rs {e['per_home_month_if_gap_shared']:.0f}/home/month.")
-    e0 = economics.hub_model(battery_kwh=0.0)
-    print(f"Without the shared battery: capex Rs {e0['capex']:,.0f}, cost Rs {e0['cost_month']:,.0f}/month, "
-          f"covers {e0['covered_pct']:.0f}%, gap Rs {e0['per_home_month_if_gap_shared']:.0f}/home/month.")
+    print("\n### Hub economics (mostly assumptions, see economics.py)\n")
+    print("| case | capex Rs | cost Rs/month | fee Rs/kWh | hub fee + DF incentive Rs/month | covered % "
+          "| break-even fee Rs/kWh | gap Rs/month per transformer |\n|---|---|---|---|---|---|---|---|")
+    for name, kw in (("existing hub upgraded, no battery", dict(battery_kwh=0.0)),
+                     ("existing hub upgraded, 20 kWh battery", dict(battery_kwh=20.0)),
+                     ("new hub (attendant, rent), no battery", dict(battery_kwh=0.0, existing_hub=False))):
+        for fee in (2.0, 3.0):
+            e = economics.hub_model(fee_rs_per_kwh=fee, **kw)
+            print(f"| {name} | {e['capex']:,.0f} | {e['cost_month']:,.0f} | {fee:g} | "
+                  f"{e['revenue_month'] + e['df_incentive_month']:,.0f} | {e['covered_pct']:.0f} | "
+                  f"{e['breakeven_fee_rs_per_kwh']:.2f} | {e['gap_month']:,.0f} |")

@@ -50,7 +50,7 @@ export default function Operator({ sim }: { sim: Any }) {
           </button>
         </div>
         {st.fault && <div className="bad" style={{ marginTop: 8 }}>
-          Controller is down. Meter caps are lifted, so every home gets normal supply. Flexible loads and EV chargers run unmanaged
+          Controller is down. Meter caps are lifted and any shortfall is shared equally by all homes. Flexible loads and EV chargers run unmanaged
           and the battery follows its local rule. The DISCOM limit is then not protected, which shows up as dark minutes in the
           evening.
         </div>}

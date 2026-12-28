@@ -12,7 +12,7 @@ The controller keeps feeder import under the evening limit, runs the shared batt
 
 Or with Docker: `docker build -t feederflex . && docker run -p 8000:8000 feederflex`.
 
-Tests: `cd backend && ../.venv/bin/python -m pytest` (19 tests, about 30 s). Frontend dev: `cd frontend && npm run dev` (proxies /api to port 8000).
+Tests: `cd backend && ../.venv/bin/python -m pytest` (40 tests, about 30 s). Frontend dev: `cd frontend && npm run dev` (proxies /api to port 8000).
 
 ## Architecture
 
@@ -72,7 +72,8 @@ The evening-limit sweep (14, 20, 25, 30, 40, 50 kW) is in `docs/RESULTS.md`.
 
 ## Honest limits
 
-- Forecast is exact. The controller sees the true demand and solar for the next 24 h; there is no forecast error model. The grey band on the DISCOM chart is an assumed plus or minus 8%, for display only.
+- Forecast is exact by default. Set `forecast_noise` (Operator view: Forecast error) to add a load bias, per-step error and a solar bias; the controller then corrects its plan in real time. The grey band on the DISCOM chart is an assumed plus or minus 8%, for display only.
+- Voltage and phase balance: `cd backend && ../.venv/bin/python scripts/lv_check.py` runs a 3-phase power flow on an assumed LV network (needs `pip install -r requirements-lv.txt`).
 - Flexible load that is not served in the peak is counted as not served (ENS). No rebound later in the night is modelled, so "flexible load delayed" is an upper bound on lost energy and says nothing about when it is served.
 - Load shifting is shown as battery kWh moved out of the 18:00 to 23:00 window and flexible kWh delayed. No peak-reduction percentage is claimed.
 - Above the 95% floor the LP is degenerate, so tier differences of 1 to 2 minutes are tie-breaking noise.

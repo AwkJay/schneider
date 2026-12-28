@@ -58,8 +58,8 @@ export default function Discom({ sim }: { sim: Any }) {
       <div className="grid g4">
         <Kpi label="Solar used" value={su?.solar_used_pct != null ? `${fmt(su.solar_used_pct)}%` : '-'}
           sub={su?.solar_kwh != null ? `of ${fmt(su.solar_kwh)} kWh available` : 'not reported by this backend'} />
-        <Kpi label="CO2 avoided" value={su?.co2_avoided_kg != null ? `${fmt(su.co2_avoided_kg)} kg` : '-'}
-          sub={su?.co2_factor_kg_per_kwh != null ? `grid factor ${su.co2_factor_kg_per_kwh} kg/kWh (CEA)` : undefined} />
+        <Kpi label="CO2 from solar used (gross)" value={su?.co2_avoided_kg != null ? `${fmt(su.co2_avoided_kg)} kg` : '-'}
+          sub={su?.co2_factor_kg_per_kwh != null ? `all solar used, not only what the controller adds; grid factor ${su.co2_factor_kg_per_kwh} kg/kWh (CEA)` : undefined} />
         {evOn
           ? <Kpi label="EV charging in solar hours" value={`${fmt(su.ev_kwh_solar_hours)} kWh`}
               sub={`${fmt(su.ev_kwh_evening)} kWh in 18:00-23:00`} />

@@ -35,7 +35,9 @@ THROUGHPUT_RS = 0.10           # Rs/kWh on battery charge and discharge: stops t
                                # from charging and discharging in the same step
 EV_PREMIUM_RS = 200.0          # profit: Rs/kWh value of charging at plug-in, falls to 0 at departure
 EV_PEAK_NUDGE_RS = 0.5         # fair: small cost on EV charging 17:00-24:00 (DISCOM peak signal)
-EV_SLACK_RS = 3000.0           # cost per kWh of a vehicle not ready by its deadline
+EV_SLACK_RS = 100.0            # cost per kWh of a vehicle not ready by its deadline: above
+                               # flexible home load (25) but below basic load (120), so a
+                               # vehicle never outranks a home's lights
 PEAK_H = (17.0, 24.0)
 
 
@@ -147,7 +149,7 @@ class WindowPlan:
 def solve_window(mode, t0, dem, solar, gridcap, crit, kwh_hh, ent, batt_kwh,
                  batt_kw, soc0, cur_day_crit_total, served_today,
                  floor_frac=0.95, terminal_frac=0.5, slack_penalty=5000.0,
-                 ev_jobs=(), ctl_flex=None):
+                 ev_jobs=(), ctl_flex=None, ev_premium=EV_PREMIUM_RS):
     """One LP over [t0, t0+n). dem is the forecast window (n,G).
 
     cur_day_crit_total (G,) is basic-load demand of the whole current calendar
@@ -211,7 +213,7 @@ def solve_window(mode, t0, dem, solar, gridcap, crit, kwh_hh, ent, batt_kwh,
         for k in ks:
             if mode == "profit":
                 frac_left = (job.b - (t0 + k)) / max(job.b - job.a, 1)
-                ev_obj.append(-DT * EV_PREMIUM_RS * frac_left * evv[(k, ji)])
+                ev_obj.append(-DT * ev_premium * frac_left * evv[(k, ji)])
             elif peak[k]:
                 ev_obj.append(DT * EV_PEAK_NUDGE_RS * evv[(k, ji)])
     ev_t = [pulp.lpSum(v for (k, _), v in evv.items() if k == t) for t in R]

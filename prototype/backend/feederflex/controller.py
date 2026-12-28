@@ -19,11 +19,12 @@ COMMIT = 24       # 6 h
 
 class Controller:
     def __init__(self, sc: Scenario, meters: MeterSource, policy: str,
-                 floor_frac: float = 0.95):
+                 floor_frac: float = 0.95, ev_premium: float = D.EV_PREMIUM_RS):
         if policy not in D.POLICIES:
             raise ValueError(f"unknown policy {policy}")
         self.sc, self.meters, self.policy = sc, meters, policy
         self.floor_frac = floor_frac
+        self.ev_premium = ev_premium
         self.ent = sc.entitlement()
         self.cap_g = self.ent * sc.battery_kwh
         self.soc = 0.5 * self.cap_g.copy()
@@ -61,12 +62,13 @@ class Controller:
             if tot > 0:
                 self.ev_state[i][1] += delivered * a / tot * DT
 
-    def _hub_only(self, res: D.StepResult, dem) -> D.StepResult:
-        """hub_only wiring: the homes get what the feeder delivers, shed as one share."""
-        if not self.pooled:
+    def _equal_share(self, res: D.StepResult, dem, force: bool = False) -> D.StepResult:
+        """Nothing in the homes is being switched (hub_only wiring, or the controller
+        is down): whatever the feeder delivers is shed as one share for every home."""
+        if not (self.pooled or force):
             return res
         tot = float(res.sv_c.sum() + res.sv_f.sum())
-        sv_c, sv_f = D.pool_alloc(dem, self.sc.crit, self.ctl, tot)
+        sv_c, sv_f = D.pool_alloc(dem, self.sc.crit, np.zeros(self.sc.G, dtype=bool), tot)
         return D.StepResult(sv_c, sv_f, res.imp, res.ch, res.di, res.soc, res.ev)
 
     # -------------------------------------------------------------------- step
@@ -90,7 +92,7 @@ class Controller:
                 if fault:
                     self.plan = None
             self._ev_add_unmanaged(t, res.ev)
-            return self._hub_only(res, dem), mode, None
+            return self._equal_share(res, dem, force=fault), mode, None
 
         # profit / fair: MPC
         if self.plan is None or t >= self.plan_end:
@@ -101,7 +103,7 @@ class Controller:
                                     self.ent, sc.battery_kw, ev_ask)
                 self.soc = res.soc
                 self._ev_add_unmanaged(t, res.ev)
-                return self._hub_only(res, dem), "fallback", "solver failed, local rule used"
+                return self._equal_share(res, dem, force=True), "fallback", "solver failed, local rule used"
         return self._follow(t, dem, solar, cap), self.policy, event
 
     def _follow(self, t, dem, solar, cap) -> D.StepResult:
@@ -153,6 +155,17 @@ class Controller:
                 r_ = min(short, sv_c.sum())
                 sv_c = sv_c * (1 - r_ / max(sv_c.sum(), 1e-9))
                 short -= r_
+        spare = supply - load()
+        if spare > 1e-9:                                     # forecast was high: give the
+            gap_c = np.maximum(dc - sv_c, 0)                 # room back, basic load first
+            add = min(spare, gap_c.sum())
+            if add > 0:
+                sv_c = sv_c + gap_c * (add / gap_c.sum())
+                spare -= add
+            gap_f = np.maximum(df - sv_f, 0)
+            add = min(spare, gap_f.sum())
+            if add > 0:
+                sv_f = sv_f + gap_f * (add / gap_f.sum())
         used = load() + ch_g.sum() - di_g.sum()
         imp = float(min(max(used - solar, 0.0), cap))
         self.soc = self.soc + DT * (ETA * ch_g - di_g / ETA)
@@ -170,7 +183,9 @@ class Controller:
         f = self.meters.forecast(t, t1)
         day0 = t // STEPS_PER_DAY
         ds, de = day0 * STEPS_PER_DAY, min((day0 + 1) * STEPS_PER_DAY, sc.T)
-        crit_total = (sc.dem[ds:de] * sc.crit[None, :]).sum(axis=0)
+        # basic load of today: metered so far, forecast for the rest of the day
+        crit_total = (sc.dem[ds:t] * sc.crit[None, :]).sum(axis=0) + \
+            (f["demand"][:de - t] * sc.crit[None, :]).sum(axis=0)
         served_today = served_c_hist[ds:t].sum(axis=0) if t > ds else np.zeros(sc.G)
         self.plan_jobs = self._ev_open(t)
         jobs = [(self.ev_state[i][0], self.ev_state[i][1]) for i in self.plan_jobs]
@@ -178,7 +193,8 @@ class Controller:
                               sc.crit, self.kwh_hh, self.ent, sc.battery_kwh,
                               sc.battery_kw, self.soc, crit_total, served_today,
                               floor_frac=self.floor_frac, ev_jobs=jobs,
-                              ctl_flex=None if not self.pooled else self.ctl)
+                              ctl_flex=None if not self.pooled else self.ctl,
+                              ev_premium=self.ev_premium)
         self.plan = plan
         # commit up to the next 6 h boundary
         self.plan_end = min((t // COMMIT + 1) * COMMIT, sc.T)

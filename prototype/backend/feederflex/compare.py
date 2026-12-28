@@ -54,6 +54,12 @@ def compare(base: Params) -> dict:
     for pol in POLICIES:
         q = Params(**{**base.__dict__, "policy": pol})
         out[pol] = run_summary(q)
+    # what the controller itself adds: solar used and CO2 against no control
+    ref = out["none"]["sustainability"]
+    for pol in POLICIES:
+        su = out[pol]["sustainability"]
+        su["solar_used_extra_kwh"] = su["solar_used_kwh"] - ref["solar_used_kwh"]
+        su["co2_extra_vs_no_control_kg"] = su["solar_used_extra_kwh"] * su["co2_factor_kg_per_kwh"]
     res = dict(params={k: v for k, v in base.__dict__.items() if k != "policy"},
                solar_label=_label(base), tiers=TIER_NAMES, policies=out)
     with _lock:
