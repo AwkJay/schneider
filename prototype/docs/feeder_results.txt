@@ -220,25 +220,26 @@ Six feeders together: 162 overloaded transformer-evenings out of 1680
   One 100 kVA DT at 150% for 3 hours at 38 C, after 8 hours at 70%: hot spot 111 C, 5.6 equivalent hours of life used (Rs 4).
   One 100 kVA DT at 150% for 3 hours at 38 C, if it had been at 150% for hours already: hot spot 126 C, 72.3 equivalent hours of life used (Rs 47).
 
-## Shared solar battery at the substation (charged 06:00-15:00 only from solar the feeder does not need, 2-hour, 90% round trip, discharged from the noon forecast). Dark minutes per home per evening
+## Shared solar battery at the substation (charged 06:00-15:00 only from solar above what the homes use then, 2-hour, 90% round trip, discharged from the noon forecast). Dark minutes per home per evening
   The battery-only line is rotating cuts plus the battery; FeederFlex line is fair sharing plus the battery.
   power 80%, battery    0 kWh: battery only  25.3, battery + FeederFlex   3.6 (trips 0.80, homes dark >30 min 0.2%), battery gives back 0 kWh of 0 kWh charged
   power 80%, battery  500 kWh: battery only   0.4, battery + FeederFlex   0.2 (trips 0.03, homes dark >30 min 0.0%), battery gives back 251 kWh of 500 kWh charged
   power 80%, battery 1000 kWh: battery only   0.0, battery + FeederFlex   0.1 (trips 0.03, homes dark >30 min 0.0%), battery gives back 253 kWh of 1000 kWh charged
-  power 80%, battery 2000 kWh: battery only   0.0, battery + FeederFlex   0.1 (trips 0.03, homes dark >30 min 0.0%), battery gives back 253 kWh of 2000 kWh charged
+  power 80%, battery 2000 kWh: battery only   0.0, battery + FeederFlex   0.1 (trips 0.03, homes dark >30 min 0.0%), battery gives back 253 kWh of 1425 kWh charged
   power 60%, battery    0 kWh: battery only  77.6, battery + FeederFlex   9.5 (trips 2.78, homes dark >30 min 4.3%), battery gives back 0 kWh of 0 kWh charged
   power 60%, battery  500 kWh: battery only  37.9, battery + FeederFlex   3.6 (trips 0.80, homes dark >30 min 0.3%), battery gives back 450 kWh of 500 kWh charged
   power 60%, battery 1000 kWh: battery only   2.6, battery + FeederFlex   0.3 (trips 0.07, homes dark >30 min 0.0%), battery gives back 805 kWh of 1000 kWh charged
-  power 60%, battery 2000 kWh: battery only   0.0, battery + FeederFlex   0.1 (trips 0.03, homes dark >30 min 0.0%), battery gives back 830 kWh of 2000 kWh charged
+  power 60%, battery 2000 kWh: battery only   0.0, battery + FeederFlex   0.1 (trips 0.03, homes dark >30 min 0.0%), battery gives back 830 kWh of 1425 kWh charged
   power 45%, battery    0 kWh: battery only 119.6, battery + FeederFlex  16.9 (trips 5.95, homes dark >30 min 17.9%), battery gives back 0 kWh of 0 kWh charged
   power 45%, battery  500 kWh: battery only  84.0, battery + FeederFlex   9.0 (trips 2.61, homes dark >30 min 3.8%), battery gives back 450 kWh of 500 kWh charged
   power 45%, battery 1000 kWh: battery only  47.6, battery + FeederFlex   4.5 (trips 1.07, homes dark >30 min 0.5%), battery gives back 900 kWh of 1000 kWh charged
-  power 45%, battery 2000 kWh: battery only   0.0, battery + FeederFlex   0.1 (trips 0.03, homes dark >30 min 0.0%), battery gives back 1427 kWh of 2000 kWh charged
+  power 45%, battery 2000 kWh: battery only  20.1, battery + FeederFlex   2.0 (trips 0.44, homes dark >30 min 0.0%), battery gives back 1227 kWh of 1425 kWh charged
   cost of 500 kWh: Rs 0.59-0.82 crore, Rs 19-34 per home a month after what moving solar into the evening earns (27-37 before)
   cost of 1000 kWh: Rs 1.19-1.65 crore, Rs 38-67 per home a month after what moving solar into the evening earns (53-74 before)
   cost of 2000 kWh: Rs 2.38-3.30 crore, Rs 75-135 per home a month after what moving solar into the evening earns (107-148 before)
   same at 60% but a 4-hour battery (500 kWh, half the power): battery only 43.3, battery + FeederFlex 5.4
   same at 60% but a 4-hour battery (1000 kWh, half the power): battery only 19.3, battery + FeederFlex 2.8
+  same at 60% in cloudy June, 500 kWh: battery only 55.1, battery + FeederFlex 5.9 (only 281 kWh a day to charge from)
   Battery size is set by the power short, not by homes: at 80% a 500 kWh 2-hour battery with plain rotating cuts is already near zero, so fair sharing adds little there. Fair sharing matters when the battery is smaller than the shortage (60% and 45%), and the battery does nothing for transformer overloads on hot evenings.
 
 ## Batteries at the most-warned transformers, hot evening (no shortage), 20 kWh each, used only above 95% of rating

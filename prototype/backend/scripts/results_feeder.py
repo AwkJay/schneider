@@ -217,7 +217,7 @@ if __name__ == "__main__":
     rn["policies"]["none"]["homes"] = rn["homes"]
     money(rn["policies"]["none"], rn["policies"]["feeder"])
 
-    print("\n## Shared solar battery at the substation (charged 06:00-15:00 only from solar the feeder does not need,"
+    print("\n## Shared solar battery at the substation (charged 06:00-15:00 only from solar above what the homes use then,"
           " 2-hour, 90% round trip, discharged from the noon forecast). Dark minutes per home per evening")
     print("  The battery-only line is rotating cuts plus the battery; FeederFlex line is fair sharing plus the battery.")
     from feederflex import economics as E
@@ -239,6 +239,9 @@ if __name__ == "__main__":
         x = F.compare(F.FeederParams(budget_frac=0.6, storage_kwh=e, storage_hours=4), policies=("rotate", "feeder"))["policies"]
         print(f"  same at 60% but a 4-hour battery ({e} kWh, half the power): battery only {_avg(x['rotate'], 'total_dark_min'):.1f},"
               f" battery + FeederFlex {_avg(x['feeder'], 'total_dark_min'):.1f}")
+    x = F.compare(F.FeederParams(budget_frac=0.6, storage_kwh=500, solar_start="2020-06-01"), policies=("rotate", "feeder"))["policies"]
+    print(f"  same at 60% in cloudy June, 500 kWh: battery only {_avg(x['rotate'], 'total_dark_min'):.1f}, battery + FeederFlex"
+          f" {_avg(x['feeder'], 'total_dark_min'):.1f} (only {x['feeder']['storage']['charged_from_solar_kwh_per_evening']:.0f} kWh a day to charge from)")
     print("  Battery size is set by the power short, not by homes: at 80% a 500 kWh 2-hour battery with plain rotating"
           " cuts is already near zero, so fair sharing adds little there. Fair sharing matters when the battery is"
           " smaller than the shortage (60% and 45%), and the battery does nothing for transformer overloads on hot evenings.")

@@ -281,6 +281,8 @@ def test_shared_battery_charges_only_from_spare_solar_and_helps():
     assert st["discharged_kwh_per_evening"] <= 0.9 * st["charged_from_solar_kwh_per_evening"] + 1e-6
     for k in ("rotate", "feeder"):
         assert _avg_dark(b["policies"][k]) < _avg_dark(a[k])
+    # no charging while the homes use more than the plant makes (06:00 to 08:00 in April)
+    assert max(b["profile"]["battery_charge_kw"][:8]) < 1e-6
     # fair sharing still adds a lot with a small battery
     assert _avg_dark(b["policies"]["feeder"]) < 0.3 * _avg_dark(b["policies"]["rotate"])
     pr = b["profile"]

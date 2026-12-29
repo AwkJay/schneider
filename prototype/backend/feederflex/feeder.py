@@ -409,12 +409,12 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
         # from the last hour's actual output (both are things a DISCOM sees)
         sol_fc = sol[base - STEPS_PER_DAY:base].copy()
         scale = 1.0
-        # shared battery: charged 06:00-15:00 only from solar the feeder does not need, then planned at
+        # shared battery: charged 06:00-15:00 only from solar above what the homes use then, planned at
         # noon against the forecast evening shortfall (the controller knows its own battery)
         plan = np.zeros(W)
         if p.storage_kwh > 0 and grid_kw is not None:
             ch = slice(base + 24, base + SIM0)
-            surplus = np.maximum(sol[ch] - np.maximum(dem_all[ch] - grid_kw, 0), 0)
+            surplus = np.maximum(sol[ch] - dem_all[ch], 0)
             e_in = min(p.storage_kwh, float(np.minimum(surplus, st_p).sum() * DT))
             short = np.maximum(fc["peak_factor"] * fc["dt_step"][:, base + SIM0:base + SIM1].sum(axis=0)
                                - (grid_kw + sol_fc[SIM0:SIM1]), 0)
