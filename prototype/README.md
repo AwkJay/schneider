@@ -1,6 +1,6 @@
 # Feeder Flex prototype
 
-**The story in one line.** When an Indian feeder is short of power in the evening, the DISCOM today switches whole transformers off in turn, so every home on them loses lights and fans too. FeederFlex uses the smart meters India is already installing to do two things instead: at noon it predicts which transformers will overload tonight, and in the evening it shares the power that is there so every home keeps its basic load (lights, fan, phone, fridge) and only heavy appliances wait.
+**The story in one line.** On hot evenings, after solar has stopped, Indian distribution transformers overload, and when a feeder is short the DISCOM switches whole transformers off in turn, so every home on them loses lights and fans too. FeederFlex uses the smart meters India is already installing to do two things instead: at noon it predicts which transformers will overload tonight and asks homes to run heavy appliances in the afternoon, and in the evening it sets a limit on each home's meter so every home gets at least a 300 W lifeline (lights, fans, phone charging) and heavy appliances wait. It does not promise that no home goes dark: a home that goes over its limit trips for 2 minutes, and a richer home's fridge and fans can be above 300 W.
 
 The app opens on **Whole feeder (DISCOM)**: 20 transformers, 3,100 simulated homes, today's rotating cuts against FeederFlex, the noon warning for each transformer, and how often that warning was right on days it was not fitted on (`docs/RESULTS.md`, Update 3). The other tabs zoom into one transformer with 150 homes, where a co-op battery, solar and an optional e-rickshaw hub can be added.
 
@@ -11,12 +11,14 @@ The controller keeps feeder import under the evening limit, runs the shared batt
 ## Run
 
 ```
-./run.sh            # creates .venv, builds the frontend if needed, serves http://localhost:8000
+./run.sh            # Linux/macOS: creates .venv, builds the frontend if needed, serves http://localhost:8000
 ```
+
+On Windows (PowerShell): `powershell -ExecutionPolicy Bypass -File run.ps1`, or double-click `run.bat`. Tests: `powershell -ExecutionPolicy Bypass -File test.ps1`. A handover note for the next person (or Claude Code) is in `../HANDOVER.md`.
 
 Or with Docker: `docker build -t feederflex . && docker run -p 8000:8000 feederflex`.
 
-Tests: `cd backend && ../.venv/bin/python -m pytest` (58 tests, about 80 s). Frontend dev: `cd frontend && npm run dev` (proxies /api to port 8000).
+Tests: `cd backend && ../.venv/bin/python -m pytest` (all tests, about 3 minutes). Frontend dev: `cd frontend && npm run dev` (proxies /api to port 8000).
 
 ## Architecture
 
@@ -44,7 +46,11 @@ Fail-safe: `POST /api/sim/fault {"active": true}` takes the controller down. The
 
 ### Whole feeder (synthetic, 20 transformers, 3,100 homes, 14 test evenings)
 
-At a feeder budget of 60% of the typical evening peak: rotating transformer cuts leave every home dark about 76 minutes per evening. FeederFlex, with an equal 300 W lifeline for every home and sharing across the feeder: 13 minutes on average (poorest homes 5, richest 26), the poorer area 10 instead of 20 when the budget is split per transformer, and no transformer above its rating. Basic load lost falls from 90 to 20 minutes for the poorest homes and to 66 for the richest. The cost is about 2 meter trips per home per evening, and 12% of homes are still dark more than 30 minutes. The noon warning caught 98 of 138 overloads (71%) on unseen days across six feeders, with 63 false alarms. The controller uses only meter totals, the feeder meter, weather and ratings, not each home's hidden basic share. Details and limits: `docs/RESULTS.md`, Update 3, and `docs/feeder_results.txt`.
+At a feeder budget of 60% of the typical evening peak (seed 7): rotating transformer cuts leave every home dark about 78 minutes per evening. FeederFlex, with an equal 300 W lifeline in every home's limit and sharing across the feeder: 8.5 minutes on average (poorest homes 3, richest 15), no transformer above its rating, and the 26 homes on a medical-device register never dark (78 minutes under rotation). Basic load lost falls from 90 minutes to 16 for the poorest homes and to 54 for the richest. The cost is about 2.4 meter trips per home per evening (2-minute automatic reconnect), and 1.7% of homes are still dark more than 30 minutes. After 23:00, lifting every limit at once would push transformers to 158% of the evening peak level for 273 transformer-minutes above rating; the staged release keeps them under rating (0).
+
+The substation solar plant (PVGIS hourly data, Nashik 2020) covers the afternoon but not the shortage, which starts after sunset: with no plant or twice the plant, evening darkness is the same. If homes move 20% of their heavy evening use to 15:00 to 18:00, the feeder uses 872 instead of 753 kWh of solar and darkness falls slightly.
+
+The noon warning caught 102 of 162 overloads (63%) on unseen days across six feeders, with 131 false alarms (yesterday's peak over the rating caught 30). At the simulated loads transformer insulation ageing is close to nothing, so the rupee case rests on avoided failures: Rs 3,348 to 20,848 a year per feeder if 10% to 50% of failures are overload-driven and half of those are prevented, against Rs 22 to 29 lakh a year in meter contractor fees that the national programme already pays. The controller uses only meter totals, the feeder meter, weather and ratings, not each home's hidden basic share. Details and limits: `docs/RESULTS.md`, Updates 3 and 4, and `docs/feeder_results.txt`. Real meter data: `backend/scripts/realdata/` (not yet run; needs normal internet).
 
 ### One transformer with a co-op battery
 

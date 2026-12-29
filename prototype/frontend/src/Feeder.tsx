@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Any } from './api'
 import { api, fmt, TIERS } from './api'
 import { Kpi } from './Discom'
+import FeederNotices from './FeederNotices'
 
 const FPOL_COLOR: Record<string, string> = { none: '#5F6B7A', rotate: '#B42318', per_dt: '#B7791F', feeder: '#1F7A4D' }
 const FPOL_SHORT: Record<string, string> = {
@@ -10,7 +11,7 @@ const FPOL_SHORT: Record<string, string> = {
 }
 const AREAS = ['poorer area', 'mixed area', 'richer area']
 
-type Opt = { budget: number; response: number; reconnect: number; cut: number; lifeline: number; coverage: number }
+type Opt = { budget: number; response: number; reconnect: number; cut: number; lifeline: number; coverage: number; solar: number; june: number; shift: number }
 
 function Chips({ label, value, opts, on }: { label: string; value: number; opts: [number, string][]; on: (v: number) => void }) {
   return (
@@ -31,10 +32,10 @@ function avg(o: Any, k: string): number {
 }
 
 export default function Feeder() {
-  const [o, setO] = useState<Opt>({ budget: 60, response: 0.8, reconnect: 5, cut: 60, lifeline: 300, coverage: 100 })
+  const [o, setO] = useState<Opt>({ budget: 60, response: 0.8, reconnect: 2, cut: 60, lifeline: 300, coverage: 100, solar: 100, june: 0, shift: 0 })
   const [got, setGot] = useState<{ q: string; r?: Any; err?: string } | null>(null)
   const [last, setLast] = useState<Any>(null)
-  const q = new URLSearchParams({ budget_pct: String(o.budget), response: String(o.response), reconnect_min: String(o.reconnect), cut_minutes: String(o.cut), lifeline_w: String(o.lifeline), coverage_pct: String(o.coverage) }).toString()
+  const q = new URLSearchParams({ budget_pct: String(o.budget), response: String(o.response), reconnect_min: String(o.reconnect), cut_minutes: String(o.cut), lifeline_w: String(o.lifeline), coverage_pct: String(o.coverage), solar_pct: String(o.solar), solar_month: o.june ? 'jun' : 'apr', shift_pct: String(o.shift) }).toString()
   useEffect(() => {
     let live = true
     api.feeder(q).then((x) => { if (live) { setGot({ q, r: x }); setLast(x) } }).catch((e) => { if (live) setGot({ q, err: String(e) }) })
@@ -50,6 +51,16 @@ export default function Feeder() {
   const ff = r?.policies?.feeder
   const w = r?.warning
   const tiles: Any[] = w?.last_day?.transformers ?? []
+  const pr: Any = r?.profile
+  const dayData = pr ? pr.demand_kw.map((d: number, i: number) => {
+    const mins = 14 * 60 + i * 15
+    const hh = Math.floor(mins / 60) % 24
+    return { h: `${String(hh).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`, demand: d, solar: pr.solar_kw[i],
+      supply: pr.grid_kw != null && mins < 23 * 60 ? pr.grid_kw + pr.solar_kw[i] : null }
+  }) : []
+  const a23 = ff?.after23
+  const a23i = ff?.after23_if_instant
+  const val: Any = r?.value
   const byTier = TIERS.map((t) => {
     const x: Any = { tier: t.split(' ')[0] }
     pols.forEach((p) => { x[p] = r.policies[p].tiers[t].total_dark_min })
@@ -80,8 +91,9 @@ export default function Feeder() {
         <div className="note" style={{ marginTop: 4 }}>
           1. At 12:00 FeederFlex forecasts each transformer's evening peak from the home smart meters' readings and the
           weather forecast, and warns which ones will overload. 2. When the feeder gets less power than it needs, it does
-          not switch whole transformers off in turn. It sets a limit on every home's smart meter: every home keeps the same
-          lifeline (300 W: lights, fans, phone charging, a small fridge) and the rest is shared. Heavy appliances wait.
+          not switch whole transformers off in turn. It sets a limit on every home's smart meter: every limit includes the same
+          lifeline (300 W: lights, fans, phone charging) and the rest is shared. Heavy appliances wait. A home that goes
+          over its limit is cut for 2 minutes, so some homes still go dark for a while.
           Warned transformers are kept under their rating the same way. All {r?.homes ? r.homes.toLocaleString('en-IN') : ''} homes,
           their loads and the weather here are simulated.
         </div>
@@ -89,14 +101,20 @@ export default function Feeder() {
       <div className="card presetbar grid" style={{ gap: 8 }}>
         <Chips label="Power the feeder gets in the evening, for every 10 units it needs" value={o.budget}
           opts={[[0, 'Enough (overloads only)'], [80, '8 units'], [60, '6 units'], [45, '4.5 units']]} on={(v) => setO({ ...o, budget: v })} />
-        <Chips label="Lifeline every home keeps" value={o.lifeline}
+        <Chips label="Lifeline in every home's limit" value={o.lifeline}
           opts={[[300, '300 W'], [500, '500 W']]} on={(v) => setO({ ...o, lifeline: v })} />
         <Chips label="Homes with a working smart meter" value={o.coverage}
           opts={[[100, 'All'], [75, '3 in 4']]} on={(v) => setO({ ...o, coverage: v })} />
         <Chips label="Homes that keep under their limit after a trip" value={o.response}
           opts={[[0.8, '8 in 10'], [0.5, '5 in 10']]} on={(v) => setO({ ...o, response: v })} />
         <Chips label="Meter reconnects after a trip in" value={o.reconnect}
-          opts={[[5, '5 min'], [15, '15 min']]} on={(v) => setO({ ...o, reconnect: v })} />
+          opts={[[2, '2 min'], [15, '15 min']]} on={(v) => setO({ ...o, reconnect: v })} />
+        <Chips label="Solar plant at the substation" value={o.solar}
+          opts={[[0, 'None'], [100, 'Normal'], [200, 'Double']]} on={(v) => setO({ ...o, solar: v })} />
+        <Chips label="Solar weather (Nashik 2020)" value={o.june}
+          opts={[[0, 'April, sunny'], [1, 'June, cloudy']]} on={(v) => setO({ ...o, june: v })} />
+        <Chips label="Homes that move heavy use to the afternoon" value={o.shift}
+          opts={[[0, 'None'], [20, '20% of it']]} on={(v) => setO({ ...o, shift: v })} />
         {shortage && <Chips label="Rotating cut length" value={o.cut}
           opts={[[60, '1 hour'], [120, '2 hours']]} on={(v) => setO({ ...o, cut: v })} />}
       </div>
@@ -114,6 +132,27 @@ export default function Feeder() {
               sub={shortage ? `rotating cuts: ${fmt(base.tiers[TIERS[0]].dark_min)} min per evening` : 'per evening, FeederFlex'} />
             <Kpi label="Meter trips per home" value={fmt(avg(ff, 'trips_per_evening'), 1)}
               sub={`per evening; ${fmt(ff.homes_dark_over_30_min_pct)}% of homes dark over 30 min`} cls={avg(ff, 'trips_per_evening') > 3 ? 'warn' : ''} />
+          </div>
+          <div className="card">
+            <h2>A typical test day on the feeder: the solar plant stops before the evening peak</h2>
+            <div style={{ height: 240 }}>
+              <ResponsiveContainer>
+                <ComposedChart data={dayData}>
+                  <CartesianGrid stroke="#e6e9ee" vertical={false} />
+                  <XAxis dataKey="h" interval={3} /><YAxis unit=" kW" width={70} />
+                  <Tooltip formatter={(v: Any) => `${Number(v).toFixed(0)} kW`} />
+                  <Legend />
+                  <Area dataKey="solar" name="Solar plant output" fill="#F2C94C" stroke="#B7791F" isAnimationActive={false} />
+                  <Line dataKey="demand" name="Homes' demand" stroke="#1E2B3C" dot={false} isAnimationActive={false} />
+                  {shortage && <Line dataKey="supply" name="Grid allocation + solar" stroke="#B42318" strokeDasharray="5 3" dot={false} isAnimationActive={false} />}
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
+            <div className="note">
+              {r.solar?.label}; plant {fmt(r.solar?.plant_kwp)} kWp. Averages over the 14 test days, 14:00 to 01:00.
+              More solar does not reduce evening darkness: the shortage starts after sunset. What solar can do is run
+              heavy appliances in the afternoon, which the noon message asks homes to do.
+            </div>
           </div>
           <div className="card">
             <h2>Noon warning for tonight, day {w.last_day.day} (forecast {w.last_day.temp_fc_c} °C, actual {w.last_day.temp_c} °C)</h2>
@@ -199,22 +238,56 @@ export default function Feeder() {
               </table>
               <div className="note" style={{ marginTop: 6 }}>
                 Per home per evening. Over rating: minutes per evening transformers are overloaded, all added up.
+                {ff.exempt_homes > 0 && ` Homes on the medical-device register (${ff.exempt_homes}) are dark ${fmt(ff.exempt_homes_dark_min)} min with FeederFlex${shortage ? `, ${fmt(base.exempt_homes_dark_min)} with rotating cuts` : ''}.`}
                 Most of the gain over rotating cuts comes from using meter limits at all; sharing across the feeder adds
                 protection for poorer areas.
               </div>
             </div>
           </div>
-          {shortage && (
-            <div className="card">
-              <h2>What a home is told at noon</h2>
-              <div className="note" style={{ marginTop: 4 }}>
-                SMS and voice message (draft): "Power is short tonight. From 6 pm to 11 pm your meter limit is
-                {' '}{shown.lifeline_kw ? Math.round(shown.lifeline_kw * 1000) : 300} W or more. Lights, fans and phone
-                charging stay on. Please run the pump, iron or geyser before 6 pm. If the meter switches off, turn the heavy
-                appliance off and power comes back in 5 minutes." The household app shows the same notice.
+          <div className="grid g2">
+            {shortage && a23 && (
+              <div className="card">
+                <h2>After 11 pm: the limits lift and delayed use comes back</h2>
+                <table>
+                  <thead><tr><th>23:00 to 01:00</th><th className="r">Feeder peak, % of typical evening peak</th><th className="r">Minutes transformers overload</th></tr></thead>
+                  <tbody>
+                    <tr><td>Rotating cuts end at once</td><td className="r">{fmt(base.after23.feeder_peak_pct)}</td><td className="r">{fmt(base.after23.dt_overload_min)}</td></tr>
+                    {a23i && <tr><td>FeederFlex, all limits lift at 23:00</td><td className="r">{fmt(a23i.feeder_peak_pct)}</td><td className="r">{fmt(a23i.dt_overload_min)}</td></tr>}
+                    <tr><td>FeederFlex, staged release</td><td className="r">{fmt(a23.feeder_peak_pct)}</td><td className="r">{fmt(a23.dt_overload_min)}</td></tr>
+                  </tbody>
+                </table>
+                <div className="note" style={{ marginTop: 6 }}>
+                  Assumes 60% of the use that was held back comes back after 23:00. A staged release raises each
+                  transformer's limits only as far as its rating allows, so returning pumps and geysers wait their turn.
+                </div>
               </div>
+            )}
+            <div className="card">
+              <h2>Transformer heat and what it is worth</h2>
+              <div className="note">
+                Hottest transformer hot spot: {fmt(ff.thermal.peak_hot_spot_c)} °C with FeederFlex
+                ({fmt(base.thermal.peak_hot_spot_c)} °C {shortage ? 'with rotating cuts' : 'with no control'}); insulation ages
+                fast only above 98 °C. These simulated overloads are mild, so ageing saved is close to nothing.
+              </div>
+              {val && (
+                <table style={{ marginTop: 6 }}>
+                  <thead><tr><th>If this share of failures is overload-driven</th><th className="r">Saving per feeder per year</th></tr></thead>
+                  <tbody>
+                    {val.saving_per_feeder_per_year_rs.map((x: Any) => (
+                      <tr key={x.overload_share}><td>{Math.round(x.overload_share * 100)}%, half of them prevented</td>
+                        <td className="r">Rs {x.low.toLocaleString('en-IN')} to {x.high.toLocaleString('en-IN')}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+              {val && <div className="note" style={{ marginTop: 6 }}>
+                {fmt(val.failures_per_feeder_year, 1)} failures a year on 20 transformers at Maharashtra's 8.85% rate, Rs
+                {' '}{val.cost_per_failure_rs.low.toLocaleString('en-IN')} to {val.cost_per_failure_rs.high.toLocaleString('en-IN')} each
+                (ICA India 2022, MSEDCL rates 2024-25). No source gives the overload share, so it is a range.
+              </div>}
             </div>
-          )}
+          </div>
+          <FeederNotices watts={shown.lifeline_kw ? Math.round(shown.lifeline_kw * 1000) : 300} />
         </>
       )}
     </div>

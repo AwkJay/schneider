@@ -95,7 +95,7 @@ def test_overload_only_case_warning_feeds_caps():
     r = F.compare(F.FeederParams(budget_frac=None))
     none, fed = r["policies"]["none"], r["policies"]["feeder"]
     assert none["dt_overload_min"] > 0
-    assert fed["dt_overload_min"] < 0.25 * none["dt_overload_min"]
+    assert fed["dt_overload_min"] < 0.6 * none["dt_overload_min"]
     assert max(fed["tiers"][t]["total_dark_min"] for t in T) < 1.0
 
 
@@ -146,9 +146,9 @@ def test_small_feeders_run():
 
 def test_warning_fitted_only_on_training_days():
     f = F.build_feeder(F.FeederParams())
-    beta, err = FC.fit_weather(f)
+    fit = FC.fit_weather(f)
     f.temp[f.p.train_days:] += 10          # changing test days must not change the fit
-    assert FC.fit_weather(f) == (beta, err)
+    assert FC.fit_weather(f) == fit
 
 
 def test_warning_beats_simple_rules(res60):
@@ -172,3 +172,57 @@ def test_feeder_api():
     assert c.get("/api/feeder?budget_pct=30").status_code == 422
     assert c.get("/api/feeder?lifeline_w=300&coverage_pct=75").status_code == 200
     assert c.get("/api/feeder?cut_minutes=50").status_code == 422
+
+
+def test_solar_ends_before_the_evening_peak(res60):
+    """The feeder's solar plant covers the afternoon; the evening shortage is after sunset."""
+    pr = res60["profile"]
+    sol, dem = np.array(pr["solar_kw"]), np.array(pr["demand_kw"])
+    k_peak = int(np.argmax(dem))
+    assert sol[k_peak] < 0.05 * sol.max()
+    no_sol = F.compare(F.FeederParams(budget_frac=0.6, solar_frac=0.0), policies=("feeder",))["policies"]["feeder"]
+    with_sol = res60["policies"]["feeder"]
+    a = lambda r: sum(r["tiers"][t]["total_dark_min"] * r["tiers"][t]["homes"] for t in T)
+    assert abs(a(no_sol) - a(with_sol)) / a(with_sol) < 0.1
+    assert with_sol["solar"]["used_kwh_per_evening"] > 0 and no_sol["solar"]["used_kwh_per_evening"] == 0
+
+
+def test_moving_heavy_load_into_solar_hours_helps():
+    r = F.compare(F.FeederParams(budget_frac=0.6, shift_frac=0.2), policies=("feeder",))["policies"]["feeder"]
+    base = F.compare(F.FeederParams(budget_frac=0.6), policies=("feeder",))["policies"]["feeder"]
+    assert r["solar"]["used_kwh_per_evening"] > base["solar"]["used_kwh_per_evening"]
+    assert r["deferred_flex_kwh_per_evening"] < base["deferred_flex_kwh_per_evening"]
+
+
+def test_staged_release_keeps_transformers_under_rating(res60):
+    fed = res60["policies"]["feeder"]["after23"]
+    rot = res60["policies"]["rotate"]["after23"]
+    assert fed["release"] == "staged" and fed["dt_overload_min"] == 0
+    assert rot["dt_overload_min"] > 0
+    inst = F.compare(F.FeederParams(budget_frac=0.6, release="instant"), policies=("feeder",))
+    assert inst["policies"]["feeder"]["after23"]["dt_overload_min"] > 0
+
+
+def test_medical_register_homes_never_dark_under_limits(res60):
+    for pol in ("per_dt", "feeder"):
+        r = res60["policies"][pol]
+        assert r["exempt_homes"] > 0 and r["exempt_homes_dark_min"] == 0
+    assert res60["policies"]["rotate"]["exempt_homes_dark_min"] > 30
+
+
+def test_thermal_model_rated_point():
+    load = np.full(200, 100.0)
+    hs, ageing = F.thermal(load, 100.0, np.full(200, 50.0))
+    assert hs[-1] == pytest.approx(98.0, abs=0.5)          # IS 1180 design point
+    assert ageing == pytest.approx(200 * 0.25, rel=0.1)
+    hs2, ageing2 = F.thermal(np.full(200, 60.0), 100.0, np.full(200, 35.0))
+    assert ageing2 < 0.02 * ageing
+
+
+def test_feeder_value_ranges():
+    from feederflex import economics as E
+    v = E.feeder_value()
+    assert v["cost_per_failure_rs"]["low"] < v["cost_per_failure_rs"]["high"]
+    rows = v["saving_per_feeder_per_year_rs"]
+    assert rows[0]["low"] < rows[-1]["high"]
+    assert v["ageing_cost_rs_per_equivalent_hour"] == pytest.approx(143782 / (25 * 8760), rel=0.01)

@@ -119,3 +119,46 @@ def hub_model(ev_vehicles: int = 15, ev_kwh_each: float = 6.0, swap_kwh_day: flo
                 capex_per_home=capex / HH,
                 note="Most inputs are assumptions; see the comments in economics.py. Solar is not included. "
                      "Households pay nothing new: any gap is for the DISCOM, a CSR grant or a higher hub fee.")
+
+
+# ---- whole feeder: what the overload warning is worth in rupees -----------------------
+# Sources (checked Dec 2026, see docs/EVIDENCE.md rows 30 and 36 to 38):
+#   ICA India policy paper on DT refurbishment, 31 Jan 2022: national DT failure rate 8.54%/yr,
+#   Maharashtra 8.85%; ordinary repair of a 100 kVA DT Rs 11,342 (MP) to Rs 22,946 (TN);
+#   design life 25 years. CEA O&M guidelines for DTs (Mar 2023): about 80% of failed DTs repaired.
+#   MSEDCL material rates 2024-25 (13 Nov 2024): new 100 kVA 11/0.433 kV DT Rs 1,43,782.
+# No source gives the share of failures caused by overloading, so it is a range here.
+DT_FAILURE_RATE_MH = 0.0885
+DT_REPAIR_RS = (11_342, 22_946)
+DT_NEW_100KVA_RS = 143_782
+DT_REPAIRED_SHARE = 0.80
+DT_DESIGN_LIFE_Y = 25
+AMISP_RS_PER_METER_MONTH = (60, 79)    # Prayas, 19 Aug 2025 (WB, DGVCL, Rajasthan awards)
+
+
+def feeder_value(n_dt: int = 20, homes: int = 3100, overload_shares=(0.10, 0.25, 0.50),
+                 prevented: float = 0.5, ageing_eq_hours_avoided_per_dt_year: float = 0.0) -> dict:
+    """Rupee value of the overload warning for one feeder per year, as a range.
+    Failure route: failures a year x cost per failure x share caused by overload (unknown, a
+    range) x share of those the warning and limits prevent (assumption).
+    Ageing route: equivalent hours of insulation life saved x replacement cost per hour of a
+    25-year design life (assumes design life = continuous ageing at the reference hot spot)."""
+    lo = DT_REPAIRED_SHARE * DT_REPAIR_RS[0] + (1 - DT_REPAIRED_SHARE) * DT_NEW_100KVA_RS
+    hi = DT_REPAIRED_SHARE * DT_REPAIR_RS[1] + (1 - DT_REPAIRED_SHARE) * DT_NEW_100KVA_RS
+    failures = n_dt * DT_FAILURE_RATE_MH
+    rows = [dict(overload_share=s, low=round(failures * lo * s * prevented), high=round(failures * hi * s * prevented))
+            for s in overload_shares]
+    per_hour = DT_NEW_100KVA_RS / (DT_DESIGN_LIFE_Y * 8760)
+    meter_fee = [homes * x * 12 for x in AMISP_RS_PER_METER_MONTH]
+    return dict(
+        failures_per_feeder_year=round(failures, 2),
+        cost_per_failure_rs=dict(low=round(lo), high=round(hi)),
+        failure_cost_per_feeder_year_rs=dict(low=round(failures * lo), high=round(failures * hi)),
+        prevented_share=prevented,
+        saving_per_feeder_per_year_rs=rows,
+        ageing_cost_rs_per_equivalent_hour=round(per_hour, 3),
+        ageing_saving_per_feeder_year_rs=round(n_dt * ageing_eq_hours_avoided_per_dt_year * per_hour),
+        meter_contractor_fee_per_feeder_year_rs=dict(low=round(meter_fee[0]), high=round(meter_fee[1])),
+        note=("Share of failures caused by overload is not known (no source gives it); prevented share is an "
+              "assumption. Costs exclude crew, transport, energy not sold and compensation."),
+    )

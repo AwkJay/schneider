@@ -1,0 +1,48 @@
+// Smoke test (optional; needs: npm i --no-save jsdom@24, and the app running on port 8000).
+// Loads the built app from the local server into jsdom, clicks through the tabs and chips,
+// and prints visible text and any errors. Not a visual test: layout and charts are not seen.
+import { JSDOM, VirtualConsole } from 'jsdom'
+const BASE = 'http://localhost:8000'
+const errors = []
+const vc = new VirtualConsole()
+vc.on('jsdomError', (e) => errors.push('jsdomError: ' + (e.message || e)))
+vc.on('error', (...a) => errors.push('console.error: ' + a.join(' ')))
+vc.on('warn', (...a) => errors.push('console.warn: ' + a.join(' ').slice(0, 200)))
+const html = await (await fetch(BASE + '/')).text()
+const dom = new JSDOM(html, {
+  url: BASE + '/', runScripts: 'dangerously', pretendToBeVisual: true, virtualConsole: vc,
+  beforeParse(w) {
+    w.fetch = (u, o) => fetch(new URL(u, BASE), o)
+    w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
+    w.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} })
+    w.HTMLElement.prototype.getBoundingClientRect = () => ({ width: 800, height: 300, top: 0, left: 0, right: 800, bottom: 300 })
+  },
+})
+const w = dom.window
+const src = html.match(/src="(\/assets\/[^"]+\.js)"/)[1]
+const code = await (await fetch(BASE + src)).text()
+const sc = w.document.createElement('script'); sc.textContent = code; w.document.body.appendChild(sc)
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const text = () => w.document.querySelector('main')?.textContent ?? ''
+async function waitFor(s, ms = 60000) { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (text().includes(s)) return true; await sleep(300) } return false }
+const click = (label) => { const b = [...w.document.querySelectorAll('button')].find((x) => x.textContent.trim() === label); if (!b) { errors.push('no button ' + label); return false } b.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); return true }
+const checks = []
+const check = async (name, s, ms) => checks.push([name, await waitFor(s, ms)])
+await check('feeder tab loads', 'Dark per home, FeederFlex', 90000)
+await check('day chart card', 'solar plant stops before the evening peak')
+await check('warning tiles', 'Noon warning for tonight')
+await check('after 11 pm card', 'After 11 pm')
+await check('heat and rupees card', 'Transformer heat and what it is worth')
+await check('notices English', 'Power is short tonight')
+click('मराठी'); await check('notices Marathi', 'आज संध्याकाळी')
+click('Enough (overloads only)'); await check('overload-only mode', 'Minutes transformers overload, no control', 90000)
+click('6 units'); await sleep(500)
+click('June, cloudy'); await check('june option shows update note', 'Updating for the new settings', 5000)
+await check('june loads', 'from 2020-06-01', 90000)
+click('One transformer'); await check('one transformer tab', 'Peak import in evening', 60000)
+click('Household app'); await check('household app with notices', 'आज रात्री तुमच्या फीडरवर', 60000)
+click('Compare'); await check('compare tab', 'Minutes dark per evening, by tier and policy', 60000)
+console.log(JSON.stringify({ checks, errors: errors.slice(0, 20) }, null, 1))
+const kpis = [...w.document.querySelectorAll('.kpi')].map((k) => k.textContent).slice(0, 4)
+console.log('compare kpis sample', kpis)
+w.close(); process.exit(0)

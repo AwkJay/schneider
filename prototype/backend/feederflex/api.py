@@ -200,23 +200,34 @@ _FEEDER_LOCK = threading.Lock()
 
 @app.get("/api/feeder")
 def feeder(budget_pct: Optional[int] = Query(60), seed: int = Query(7, ge=0, le=999),
-           response: float = Query(0.8, ge=0.0, le=1.0), reconnect_min: float = Query(5.0, ge=0.0, le=15.0),
+           response: float = Query(0.8, ge=0.0, le=1.0), reconnect_min: float = Query(2.0, ge=0.0, le=15.0),
            cut_minutes: int = Query(60, ge=15, le=240), lifeline_w: int = Query(300, ge=100, le=1000),
-           coverage_pct: int = Query(100, ge=50, le=100)):
+           coverage_pct: int = Query(100, ge=50, le=100), solar_pct: int = Query(100, ge=0, le=300),
+           solar_month: str = Query("apr"), shift_pct: int = Query(0, ge=0, le=50),
+           release: str = Query("staged")):
     """Feeder layer: 20 transformers, rotating cuts vs meter limits, and the overload warning.
     budget_pct: evening feeder budget as % of the typical feeder peak, 40 to 100; 0 or missing = no shortage."""
     if budget_pct and not 40 <= budget_pct <= 100:
         raise HTTPException(422, "budget_pct must be 40 to 100, or 0 for no shortage")
     if cut_minutes % 15:
         raise HTTPException(422, "cut_minutes must be a multiple of 15")
+    starts = {"apr": "2020-04-15", "jun": "2020-06-01"}
+    if solar_month not in starts:
+        raise HTTPException(422, "solar_month must be apr or jun")
+    if release not in ("staged", "instant"):
+        raise HTTPException(422, "release must be staged or instant")
     frac = None if not budget_pct else budget_pct / 100
-    key = (frac, seed, float(response), float(reconnect_min), cut_minutes, lifeline_w, coverage_pct)
+    key = (frac, seed, float(response), float(reconnect_min), cut_minutes, lifeline_w, coverage_pct, solar_pct,
+           solar_month, shift_pct, release)
     with _FEEDER_LOCK:
         hit = _FEEDER_CACHE.get(key)
     if hit is None:
         hit = FD.compare(FD.FeederParams(budget_frac=frac, seed=seed, response=response,
                                          reconnect_min=reconnect_min, cut_minutes=cut_minutes,
-                                         lifeline_kw=lifeline_w / 1000, coverage=coverage_pct / 100))
+                                         lifeline_kw=lifeline_w / 1000, coverage=coverage_pct / 100,
+                                         solar_frac=solar_pct / 100, solar_start=starts[solar_month],
+                                         shift_frac=shift_pct / 100, release=release))
+        hit["value"] = economics.feeder_value(n_dt=len(hit["transformers"]), homes=hit["homes"])
         with _FEEDER_LOCK:
             if len(_FEEDER_CACHE) > 64:
                 _FEEDER_CACHE.clear()
@@ -228,7 +239,7 @@ def feeder(budget_pct: Optional[int] = Query(60), seed: int = Query(7, ge=0, le=
 def warm():
     def _w():
         try:
-            feeder(60, 7, 0.8, 5.0, 60, 300, 100)
+            feeder(60, 7, 0.8, 2.0, 60, 300, 100, 100, "apr", 0, "staged")
             C.compare(_start_params())
         except Exception:
             pass

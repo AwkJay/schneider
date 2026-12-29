@@ -22,18 +22,23 @@ def row(name, r):
             + " ".join(f"{r['areas'][a]['total_dark_min']:5.1f}" for a in A) + " |"
             + f"{_avg(r, 'trips_per_evening'):5.2f} {_avg(r, 'limit_changes_per_evening'):4.1f} |"
             + f"{r['worst_home_dark_min']:5.0f} {r['homes_dark_over_30_min_pct']:5.1f} |"
-            + f"{r['dt_overload_min']:6.1f} {r['dt_peak_load_pct']:5.0f} {r['budget_over_kwh'] / r['evenings']:6.1f}"
-            + f" {r['deferred_flex_kwh_per_evening']:5.0f}")
+            + f"{r['dt_overload_min']:6.1f} {r['dt_peak_load_pct']:5.0f} {r['budget_over_kwh'] / r['evenings']:6.1f} |"
+            + f"{r['solar']['used_kwh_per_evening']:5.0f} | {r['after23']['feeder_peak_pct']:4.0f} {r['after23']['dt_overload_min']:6.1f}"
+            + f" | {r['thermal']['peak_hot_spot_c']:4.0f} | {r['exempt_homes_dark_min']:4.0f}")
 
 
 HDR = (f"{'case / policy':34s} " + " ".join(f"{k[:2]:>5s}" for k in T) + " |"
        + " ".join(f"{k[:2]:>5s}" for k in T) + " |" + " ".join(f"{a[:5]:>5s}" for a in A)
-       + " |trips  chg |worst  >30% |DT-ovl  pk%  over defer")
-NOTE = """columns, all per evening (18:00-23:00), 14 test evenings:
-  dark minutes per home by tier | basic load lost, in minutes of that tier's mean basic load (the controller
-  never sees what is basic; it is only used to score) | dark minutes by area | meter trips per home, limit
-  changes per home | worst single home's dark minutes, % of homes dark more than 30 min | transformer-minutes
-  above rating (all 20 DTs), highest DT load as % of rating, kWh above the feeder budget, flexible kWh deferred"""
+       + " |trips  chg |worst  >30% |DT-ovl  pk%  over |solar | 23+pk  23+ovl | hot | med")
+NOTE = """columns, all per evening, 14 test evenings; the shortage window is 15:00-23:00 (grid allocation plus the
+substation solar plant), then 23:00-01:00 when limits are lifted and deferred load comes back:
+  dark minutes per home by tier | basic load lost, in minutes of that tier's mean basic load over 18:00-23:00
+  (the controller never sees what is basic; it is only used to score) | dark minutes by area | meter trips per
+  home, limit changes per home | worst single home's dark minutes, % of homes dark more than 30 min |
+  transformer-minutes above rating 15:00-23:00 (all 20 DTs), highest DT load as % of rating, kWh above the
+  supply | solar kWh used by the feeder 15:00-23:00 | after 23:00: feeder peak as % of the typical evening
+  peak, transformer-minutes above rating | highest transformer hot spot, C | dark minutes of homes on the
+  medical-device register"""
 
 
 def block(title, cases):
@@ -53,16 +58,55 @@ def warn_line(label, w):
             f" max {w['peak_load_pct_max'] - 100:.0f}% above rating")
 
 
+def money(r_none, r_feed):
+    from feederflex import economics as E
+    n_dt = len(r_none["transformers"])
+    saved = (r_none["thermal"]["ageing_eq_hours_per_evening"] - r_feed["thermal"]["ageing_eq_hours_per_evening"])
+    v = E.feeder_value(n_dt=n_dt, ageing_eq_hours_avoided_per_dt_year=max(saved, 0) * 60 / n_dt)
+    print("\n## What the warning is worth in rupees, one feeder of 20 transformers (100 kVA), per year")
+    print(f"  Failures a year at Maharashtra's 8.85%: {v['failures_per_feeder_year']}; cost per failure Rs"
+          f" {v['cost_per_failure_rs']['low']:,} to {v['cost_per_failure_rs']['high']:,} (80% repaired, 20% replaced)")
+    print(f"  All failures together: Rs {v['failure_cost_per_feeder_year_rs']['low']:,} to"
+          f" {v['failure_cost_per_feeder_year_rs']['high']:,} a year")
+    for row in v["saving_per_feeder_per_year_rs"]:
+        print(f"  If {int(row['overload_share'] * 100)}% of failures are overload-driven and half of those are prevented:"
+              f" Rs {row['low']:,} to {row['high']:,} a year")
+    print(f"  Insulation ageing saved by FeederFlex in the simulation (no shortage, 60 hot evenings a year):"
+          f" {saved:.2f} equivalent hours per evening for all 20 DTs, worth Rs {v['ageing_saving_per_feeder_year_rs']:,}"
+          f" a year at Rs {v['ageing_cost_rs_per_equivalent_hour']} per hour of a 25-year life")
+    print(f"  For scale: the meter contractor's fee for the feeder's {r_none.get('homes', 3100)} meters is Rs"
+          f" {v['meter_contractor_fee_per_feeder_year_rs']['low']:,} to {v['meter_contractor_fee_per_feeder_year_rs']['high']:,} a year")
+    import numpy as np
+    hs, a150 = F.thermal(np.full(12, 150.0), 100.0, np.full(12, 38.0))
+    print(f"  Where ageing does matter: one 100 kVA DT at 150% for 3 hours at 38 C reaches a {hs.max():.0f} C hot spot"
+          f" and uses {a150:.0f} equivalent hours (Rs {a150 * v['ageing_cost_rs_per_equivalent_hour']:.0f}) in one evening.")
+
+
 if __name__ == "__main__":
     r = F.compare(F.FeederParams())
     print(f"# FeederFlex feeder layer (synthetic): {len(r['transformers'])} transformers, {r['homes']} homes,"
           f" 14 training days + 14 test evenings\n{NOTE}")
+    print(f"Solar: {r['solar']['label']}, plant {r['solar']['plant_kwp']} kWp at the substation.")
     print("\nDefaults: equal 300 W lifeline for every home, limits fixed for 1 hour, 8 in 10 tripped homes then keep"
-          " under their limit, 5 min reconnect, otherwise three tries and a 30 min lockout; during a shortage the"
+          " under their limit, 2 min automatic reconnect, otherwise three tries and a 30 min lockout; 1% of homes on a"
+          " medical-device register are never limited; after 23:00 FeederFlex releases limits in steps that keep each"
+          " transformer under its rating, and 60% of deferred flexible energy comes back; during a shortage the"
           " forecast uses the last week before the shortage; load the home meters miss is corrected with one ratio from"
           " the 11 kV feeder meter at the substation.")
     block("Shortage depth (power the feeder gets, as share of its typical evening peak)",
           [(f"budget {int(b * 100)}%", dict(budget_frac=b)) for b in (0.8, 0.6, 0.45)])
+    block("Solar: the feeder's plant covers the afternoon; the shortage is after sunset", [
+        ("no solar plant, budget 60%", dict(solar_frac=0.0)),
+        ("plant 2x, budget 60%", dict(solar_frac=2.0)),
+        ("homes move 20% of heavy use to 15-18h", dict(shift_frac=0.2)),
+        ("June clouds, budget 45%", dict(budget_frac=0.45, solar_start="2020-06-01")),
+        ("June clouds, no hourly re-forecast", dict(budget_frac=0.45, solar_start="2020-06-01", intraday=False)),
+    ])
+    block("After 23:00: lifting all limits at once against a staged release, budget 60%", [
+        ("staged release", {}),
+        ("all limits lift at 23:00", dict(release="instant")),
+        ("staged, all deferred load returns", dict(return_frac=1.0)),
+    ])
     block("How each home's allowance is set, budget 60%", [
         ("equal 300 W lifeline", {}),
         ("equal 500 W lifeline", dict(lifeline_kw=0.5)),
@@ -70,6 +114,7 @@ if __name__ == "__main__":
     ])
     block("Imperfect limits, longer cuts and missing data, budget 60%", [
         ("half of homes comply", dict(response=0.5)),
+        ("5 min reconnect", dict(reconnect_min=5)),
         ("15 min reconnect", dict(reconnect_min=15)),
         ("one limit for the evening", dict(cap_minutes=300)),
         ("2-hour cut blocks", dict(cut_minutes=120)),
@@ -84,8 +129,11 @@ if __name__ == "__main__":
         ("curved heat effect", dict(heat_shape="curved")),
     ])
     block("Other random feeders, budget 60%", [(f"seed {s}", dict(seed=s)) for s in (8, 9, 10)])
-    block("No shortage: only transformer overloads (the warning sets the limits)", [
-        ("no budget", dict(budget_frac=None)),
+    rn = F.compare(F.FeederParams(budget_frac=None))
+    print("\n## No shortage: only transformer overloads (the warning sets the limits)\n" + HDR)
+    for pol, res in rn["policies"].items():
+        print(row(f"no budget {pol}", res))
+    block("No shortage, other cases", [
         ("no budget, curved heat", dict(budget_frac=None, heat_shape="curved")),
         ("no budget, 75% meters", dict(budget_frac=None, coverage=0.75)),
         ("no budget, 75% meters, DT audit", dict(budget_frac=None, coverage=0.75, audit="dt")),
@@ -119,3 +167,10 @@ if __name__ == "__main__":
               f" right when it warns {c / max(c + fa, 1):.0%}")
     print("  A meter on the transformer itself sees every overload, but only as it happens; this warning comes at"
           " 12:00, 6 hours before the evening peak. The overloads here are mild; failures are not modelled.")
+    print("\n## No shortage, six feeders: transformer-minutes above rating per evening, no control -> FeederFlex")
+    for sd in (7, 8, 9, 10, 11, 12):
+        x = F.compare(F.FeederParams(budget_frac=None, seed=sd))["policies"]
+        print(f"  seed {sd}: {x['none']['dt_overload_min']:.1f} -> {x['feeder']['dt_overload_min']:.1f}, highest DT"
+              f" load {x['none']['dt_peak_load_pct']:.0f}% -> {x['feeder']['dt_peak_load_pct']:.0f}%")
+    rn["policies"]["none"]["homes"] = rn["homes"]
+    money(rn["policies"]["none"], rn["policies"]["feeder"])

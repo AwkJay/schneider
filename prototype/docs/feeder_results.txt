@@ -1,122 +1,181 @@
 # FeederFlex feeder layer (synthetic): 20 transformers, 3100 homes, 14 training days + 14 test evenings
-columns, all per evening (18:00-23:00), 14 test evenings:
-  dark minutes per home by tier | basic load lost, in minutes of that tier's mean basic load (the controller
-  never sees what is basic; it is only used to score) | dark minutes by area | meter trips per home, limit
-  changes per home | worst single home's dark minutes, % of homes dark more than 30 min | transformer-minutes
-  above rating (all 20 DTs), highest DT load as % of rating, kWh above the feeder budget, flexible kWh deferred
+columns, all per evening, 14 test evenings; the shortage window is 15:00-23:00 (grid allocation plus the
+substation solar plant), then 23:00-01:00 when limits are lifted and deferred load comes back:
+  dark minutes per home by tier | basic load lost, in minutes of that tier's mean basic load over 18:00-23:00
+  (the controller never sees what is basic; it is only used to score) | dark minutes by area | meter trips per
+  home, limit changes per home | worst single home's dark minutes, % of homes dark more than 30 min |
+  transformer-minutes above rating 15:00-23:00 (all 20 DTs), highest DT load as % of rating, kWh above the
+  supply | solar kWh used by the feeder 15:00-23:00 | after 23:00: feeder peak as % of the typical evening
+  peak, transformer-minutes above rating | highest transformer hot spot, C | dark minutes of homes on the
+  medical-device register
+Solar: PVGIS hourly, Nashik, from 2020-04-15 (real weather), solar_nashik_pvgis.csv, plant 1055 kWp at the substation.
 
-Defaults: equal 300 W lifeline for every home, limits fixed for 1 hour, 8 in 10 tripped homes then keep under their limit, 5 min reconnect, otherwise three tries and a 30 min lockout; during a shortage the forecast uses the last week before the shortage; load the home meters miss is corrected with one ratio from the 11 kV feeder meter at the substation.
+Defaults: equal 300 W lifeline for every home, limits fixed for 1 hour, 8 in 10 tripped homes then keep under their limit, 2 min automatic reconnect, otherwise three tries and a 30 min lockout; 1% of homes on a medical-device register are never limited; after 23:00 FeederFlex releases limits in steps that keep each transformer under its rating, and 60% of deferred flexible energy comes back; during a shortage the forecast uses the last week before the shortage; load the home meters miss is corrected with one ratio from the 11 kV feeder meter at the substation.
 
 ## Shortage depth (power the feeder gets, as share of its typical evening peak)
-case / policy                         T1    T2    T3    T4 |   T1    T2    T3    T4 |poore mixed riche |trips  chg |worst  >30% |DT-ovl  pk%  over defer
-budget 80% rotate                   24.5  24.4  24.4  24.4 | 31.3  31.4  31.7  31.9 | 24.5  24.5  24.3 | 0.00  0.0 |   26   0.0 |  28.9   111    3.3   187
-budget 80% per_dt                    1.3   3.6   6.4  11.3 |  6.4  12.3  18.0  24.3 |  5.3   4.0   4.4 | 0.70  2.4 |   47   1.2 |   0.0    84    0.6   351
-budget 80% feeder                    0.7   2.6   5.8  11.6 |  3.9   9.7  16.6  25.0 |  3.1   3.8   5.4 | 0.60  2.4 |   41   0.7 |   0.0    84    0.6   350
-budget 60% rotate                   76.0  76.0  76.1  76.2 | 89.5  89.8  89.3  90.0 | 75.9  75.9  76.4 | 0.00  0.0 |   77 100.0 |  22.5   106    2.0   529
-budget 60% per_dt                    8.2  15.7  19.0  23.7 | 30.3  46.1  51.9  59.1 | 19.7  13.2  11.7 | 2.57  4.0 |   96  15.5 |   0.0    61    0.0   873
-budget 60% feeder                    4.6  12.3  18.1  25.6 | 19.5  38.7  49.9  66.2 | 10.4  13.0  16.7 | 2.18  4.0 |   82  12.1 |   0.0    68    0.0   883
-budget 45% rotate                  120.0 120.0 120.0 120.0 |135.8 136.3 136.3 136.7 |120.0 120.0 120.0 | 0.00  0.0 |  120 100.0 |  18.2   106    0.7   805
-budget 45% per_dt                   19.8  32.3  34.5  41.4 | 63.8  88.5  92.6 105.6 | 37.7  27.4  23.4 | 5.42  4.3 |   95  40.6 |   0.0    47    0.0  1227
-budget 45% feeder                   15.3  28.6  34.6  45.1 | 52.1  81.2  93.5 115.6 | 26.7  27.4  30.6 | 5.01  4.3 |   93  37.0 |   0.0    47    0.0  1242
+case / policy                         T1    T2    T3    T4 |   T1    T2    T3    T4 |poore mixed riche |trips  chg |worst  >30% |DT-ovl  pk%  over |solar | 23+pk  23+ovl | hot | med
+budget 80% rotate                   25.2  25.2  25.3  25.4 | 32.4  32.5  32.8  32.9 | 25.1  25.1  25.7 | 0.00  0.0 |   26   0.0 |  24.6   115    2.0 |  753 |   84    1.1 |   71 |   26
+budget 80% per_dt                    0.9   3.2   5.1   8.3 |  5.0  10.8  13.4  18.9 |  4.1   3.6   3.0 | 0.78  2.5 |   28   0.0 |   0.0    85    0.7 |  753 |  108    8.6 |   68 |    0
+budget 80% feeder                    0.5   2.4   4.5   8.7 |  3.0   8.8  12.2  19.6 |  2.7   3.2   3.8 | 0.68  2.6 |   27   0.0 |   0.0    86    0.8 |  753 |  102    0.0 |   66 |    0
+budget 60% rotate                   77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  753 |  115   54.6 |   71 |   77
+budget 60% per_dt                    4.7   9.9  11.4  14.2 | 22.0  37.5  37.8  47.9 | 10.8   8.9   7.6 | 2.69  4.0 |   51   2.9 |   0.0    60    0.0 |  753 |  157  304.3 |   79 |    0
+budget 60% feeder                    3.3   8.7  11.2  15.2 | 15.6  32.5  36.5  53.5 |  7.5   8.4   9.9 | 2.40  4.1 |   51   1.7 |   0.0    69    0.0 |  753 |  107    0.0 |   65 |    0
+budget 45% rotate                  119.5 119.5 119.6 119.7 |135.8 136.1 136.2 136.5 |119.4 119.4 120.0 | 0.00  0.0 |  120 100.0 |   6.4   103    0.4 |  753 |  142  219.6 |   75 |  120
+budget 45% per_dt                   10.8  17.9  18.6  21.3 | 49.0  73.9  73.0  88.0 | 18.9  15.8  13.6 | 5.64  4.1 |   51  15.5 |   0.0    47    0.0 |  753 |  186  545.4 |   87 |    0
+budget 45% feeder                    9.1  16.4  18.6  22.5 | 41.1  68.2  72.9  95.4 | 15.2  15.0  16.4 | 5.32  4.3 |   53  12.9 |   0.0    50    0.0 |  753 |  107    0.0 |   64 |    0
+
+## Solar: the feeder's plant covers the afternoon; the shortage is after sunset
+case / policy                         T1    T2    T3    T4 |   T1    T2    T3    T4 |poore mixed riche |trips  chg |worst  >30% |DT-ovl  pk%  over |solar | 23+pk  23+ovl | hot | med
+no solar plant, budget 60% rotate   77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |    0 |  115   54.6 |   71 |   77
+no solar plant, budget 60% per_dt    4.7   9.9  11.4  14.2 | 22.0  37.5  37.8  47.9 | 10.8   8.9   7.6 | 2.69  4.0 |   51   2.9 |   0.0    60    0.0 |    0 |  157  304.3 |   79 |    0
+no solar plant, budget 60% feeder    3.3   8.7  11.2  15.2 | 15.6  32.5  36.5  53.5 |  7.5   8.4   9.9 | 2.40  4.1 |   51   1.7 |   0.0    69    0.0 |    0 |  107    0.0 |   65 |    0
+plant 2x, budget 60% rotate         77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  908 |  115   54.6 |   71 |   77
+plant 2x, budget 60% per_dt          4.7   9.9  11.4  14.2 | 22.0  37.5  37.8  47.9 | 10.8   8.9   7.6 | 2.69  4.0 |   51   2.9 |   0.0    60    0.0 |  908 |  157  304.3 |   79 |    0
+plant 2x, budget 60% feeder          3.3   8.7  11.2  15.2 | 15.6  32.5  36.5  53.5 |  7.5   8.4   9.9 | 2.40  4.1 |   51   1.7 |   0.0    69    0.0 |  908 |  107    0.0 |   65 |    0
+homes move 20% of heavy use to 15-18h rotate  77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  753 |  115   54.6 |   71 |   77
+homes move 20% of heavy use to 15-18h per_dt   4.7   9.9  11.4  14.2 | 22.0  37.5  37.8  47.9 | 10.8   8.9   7.6 | 2.69  4.0 |   51   2.9 |   0.0    60    0.0 |  753 |  157  304.3 |   79 |    0
+homes move 20% of heavy use to 15-18h feeder   3.1   8.2  10.5  15.3 | 15.2  31.9  36.2  54.0 |  7.1   8.0   9.6 | 2.32  4.1 |   51   1.5 |   0.0    67    0.0 |  872 |  107    0.0 |   64 |    0
+June clouds, budget 45% rotate     119.5 119.5 119.6 119.7 |135.8 136.1 136.2 136.5 |119.4 119.4 120.0 | 0.00  0.0 |  120 100.0 |   6.4   103    0.4 |  588 |  142  219.6 |   75 |  120
+June clouds, budget 45% per_dt      10.8  17.9  18.6  21.3 | 49.0  73.9  73.0  88.0 | 18.9  15.8  13.6 | 5.64  4.1 |   51  15.5 |   0.0    47    0.0 |  588 |  186  545.4 |   87 |    0
+June clouds, budget 45% feeder       9.1  16.4  18.6  22.5 | 41.1  68.2  72.8  95.4 | 15.2  15.0  16.4 | 5.32  4.3 |   53  12.9 |   0.0    50    0.0 |  588 |  107    0.0 |   64 |    0
+June clouds, no hourly re-forecast rotate 120.5 120.5 120.4 120.3 |136.4 136.8 136.6 136.9 |120.6 120.6 120.0 | 0.00  0.0 |  124 100.0 |   8.6   104    0.6 |  588 |  142  222.9 |   75 |  120
+June clouds, no hourly re-forecast per_dt  10.6  18.0  18.5  21.5 | 48.7  74.1  72.8  88.4 | 19.0  15.7  13.5 | 5.64  4.2 |   47  15.6 |   0.0    47    0.0 |  588 |  187  544.3 |   87 |    0
+June clouds, no hourly re-forecast feeder   9.3  16.8  18.6  22.6 | 41.3  68.6  72.9  95.3 | 15.3  15.5  16.4 | 5.33  4.3 |   49  13.6 |   0.0    49    0.0 |  588 |  107    0.0 |   64 |    0
+
+## After 23:00: lifting all limits at once against a staged release, budget 60%
+case / policy                         T1    T2    T3    T4 |   T1    T2    T3    T4 |poore mixed riche |trips  chg |worst  >30% |DT-ovl  pk%  over |solar | 23+pk  23+ovl | hot | med
+staged release rotate               77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  753 |  115   54.6 |   71 |   77
+staged release per_dt                4.7   9.9  11.4  14.2 | 22.0  37.5  37.8  47.9 | 10.8   8.9   7.6 | 2.69  4.0 |   51   2.9 |   0.0    60    0.0 |  753 |  157  304.3 |   79 |    0
+staged release feeder                3.3   8.7  11.2  15.2 | 15.6  32.5  36.5  53.5 |  7.5   8.4   9.9 | 2.40  4.1 |   51   1.7 |   0.0    69    0.0 |  753 |  107    0.0 |   65 |    0
+all limits lift at 23:00 rotate     77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  753 |  115   54.6 |   71 |   77
+all limits lift at 23:00 per_dt      4.7   9.9  11.4  14.2 | 22.0  37.5  37.8  47.9 | 10.8   8.9   7.6 | 2.69  4.0 |   51   2.9 |   0.0    60    0.0 |  753 |  157  304.3 |   79 |    0
+all limits lift at 23:00 feeder      3.3   8.7  11.2  15.2 | 15.6  32.5  36.5  53.5 |  7.5   8.4   9.9 | 2.40  4.1 |   51   1.7 |   0.0    69    0.0 |  753 |  158  273.2 |   81 |    0
+staged, all deferred load returns rotate  77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  753 |  155  272.1 |   87 |   77
+staged, all deferred load returns per_dt   4.7   9.9  11.4  14.2 | 22.0  37.5  37.8  47.9 | 10.8   8.9   7.6 | 2.69  4.0 |   51   2.9 |   0.0    60    0.0 |  753 |  224  657.9 |  105 |    0
+staged, all deferred load returns feeder   3.3   8.7  11.2  15.2 | 15.6  32.5  36.5  53.5 |  7.5   8.4   9.9 | 2.40  4.1 |   51   1.7 |   0.0    69    0.0 |  753 |  107    0.0 |   66 |    0
 
 ## How each home's allowance is set, budget 60%
-case / policy                         T1    T2    T3    T4 |   T1    T2    T3    T4 |poore mixed riche |trips  chg |worst  >30% |DT-ovl  pk%  over defer
-equal 300 W lifeline rotate         76.0  76.0  76.1  76.2 | 89.5  89.8  89.3  90.0 | 75.9  75.9  76.4 | 0.00  0.0 |   77 100.0 |  22.5   106    2.0   529
-equal 300 W lifeline per_dt          8.2  15.7  19.0  23.7 | 30.3  46.1  51.9  59.1 | 19.7  13.2  11.7 | 2.57  4.0 |   96  15.5 |   0.0    61    0.0   873
-equal 300 W lifeline feeder          4.6  12.3  18.1  25.6 | 19.5  38.7  49.9  66.2 | 10.4  13.0  16.7 | 2.18  4.0 |   82  12.1 |   0.0    68    0.0   883
-equal 500 W lifeline rotate         76.0  76.0  76.1  76.2 | 89.5  89.8  89.3  90.0 | 75.9  75.9  76.4 | 0.00  0.0 |   77 100.0 |  22.5   106    2.0   529
-equal 500 W lifeline per_dt          8.2  15.7  19.0  23.7 | 30.3  46.1  51.9  59.1 | 19.7  13.2  11.7 | 2.57  4.0 |   96  15.5 |   0.0    61    0.0   873
-equal 500 W lifeline feeder          5.7  13.4  18.3  25.2 | 23.2  41.0  50.2  64.3 | 13.6  13.4  14.4 | 2.29  4.2 |   90  13.0 |   0.0    67    0.0   883
-own history (25th pct) rotate       76.0  76.0  76.1  76.2 | 89.5  89.8  89.3  90.0 | 75.9  75.9  76.4 | 0.00  0.0 |   77 100.0 |  22.5   106    2.0   529
-own history (25th pct) per_dt       15.8  24.7  20.1  13.6 | 49.7  62.6  42.2  17.2 | 25.4  17.3  13.9 | 3.27  3.3 |   77  21.5 |   0.0    60    0.0   862
-own history (25th pct) feeder       18.3  25.7  20.2  13.9 | 49.5  61.3  40.3  16.3 | 26.4  18.3  15.4 | 3.45  3.9 |   73  21.3 |   0.0    60    0.0   872
+case / policy                         T1    T2    T3    T4 |   T1    T2    T3    T4 |poore mixed riche |trips  chg |worst  >30% |DT-ovl  pk%  over |solar | 23+pk  23+ovl | hot | med
+equal 300 W lifeline rotate         77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  753 |  115   54.6 |   71 |   77
+equal 300 W lifeline per_dt          4.7   9.9  11.4  14.2 | 22.0  37.5  37.8  47.9 | 10.8   8.9   7.6 | 2.69  4.0 |   51   2.9 |   0.0    60    0.0 |  753 |  157  304.3 |   79 |    0
+equal 300 W lifeline feeder          3.3   8.7  11.2  15.2 | 15.6  32.5  36.5  53.5 |  7.5   8.4   9.9 | 2.40  4.1 |   51   1.7 |   0.0    69    0.0 |  753 |  107    0.0 |   65 |    0
+equal 500 W lifeline rotate         77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  753 |  115   54.6 |   71 |   77
+equal 500 W lifeline per_dt          4.7   9.9  11.4  14.2 | 22.0  37.5  37.8  47.9 | 10.8   8.9   7.6 | 2.69  4.0 |   51   2.9 |   0.0    60    0.0 |  753 |  157  304.3 |   79 |    0
+equal 500 W lifeline feeder          3.8   9.4  11.1  15.1 | 18.0  34.7  36.4  51.0 |  8.9   8.4   9.2 | 2.51  5.6 |   43   2.3 |   0.0    64    0.0 |  749 |  107    0.0 |   64 |    0
+own history (25th pct) rotate       77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  753 |  115   54.6 |   71 |   77
+own history (25th pct) per_dt        8.6  14.2  12.4   9.8 | 36.3  47.8  30.0  12.1 | 13.5  10.9   9.3 | 3.35  3.3 |   43   1.9 |   0.0    59    0.0 |  753 |  157  282.9 |   79 |    0
+own history (25th pct) feeder       12.4  15.9  13.1  10.0 | 35.2  45.1  26.9   9.7 | 15.5  12.8  11.2 | 3.86  6.2 |   42   2.6 |   0.0    58    0.0 |  722 |  107    0.0 |   64 |    0
 
 ## Imperfect limits, longer cuts and missing data, budget 60%
-case / policy                         T1    T2    T3    T4 |   T1    T2    T3    T4 |poore mixed riche |trips  chg |worst  >30% |DT-ovl  pk%  over defer
-half of homes comply rotate         76.0  76.0  76.1  76.2 | 89.5  89.8  89.3  90.0 | 75.9  75.9  76.4 | 0.00  0.0 |   77 100.0 |  22.5   106    2.0   529
-half of homes comply per_dt         13.1  26.0  33.1  43.5 | 39.8  61.7  71.2  80.2 | 31.1  23.4  22.6 | 3.52  4.0 |  112  40.0 |   0.0    58    0.0   920
-half of homes comply feeder          7.5  21.1  32.8  46.1 | 26.6  53.7  70.1  86.9 | 18.0  22.9  30.0 | 3.07  4.0 |  108  34.4 |   0.0    66    0.0   928
-15 min reconnect rotate             76.0  76.0  76.1  76.2 | 89.5  89.8  89.3  90.0 | 75.9  75.9  76.4 | 0.00  0.0 |   77 100.0 |  22.5   106    2.0   529
-15 min reconnect per_dt             19.1  37.2  45.0  57.1 | 54.7  84.6  95.0 106.6 | 48.4  30.8  26.4 | 2.57  4.0 |  237  37.0 |   0.0    60    0.0   903
-15 min reconnect feeder             10.3  28.0  41.8  62.6 | 36.1  71.8  92.6 118.4 | 23.6  30.2  39.7 | 2.18  4.0 |  239  31.1 |   0.0    66    0.0   912
-one limit for the evening rotate    76.0  76.0  76.1  76.2 | 89.5  89.8  89.3  90.0 | 75.9  75.9  76.4 | 0.00  0.0 |   77 100.0 |  22.5   106    2.0   529
-one limit for the evening per_dt     9.4  18.3  21.9  27.2 | 34.5  52.4  57.7  65.6 | 23.2  15.1  13.1 | 3.04  1.0 |  111  18.2 |   0.0    54    0.0  1009
-one limit for the evening feeder     5.1  13.7  20.2  29.3 | 21.6  42.7  54.4  72.9 | 11.5  14.6  19.0 | 2.50  1.0 |  106  15.2 |   0.0    67    0.0  1016
-2-hour cut blocks rotate            88.1  88.1  88.0  88.0 | 96.7  96.2  96.3  95.9 | 88.8  86.9  88.6 | 0.00  0.0 |   94 100.0 |  17.1   111    2.3   567
-2-hour cut blocks per_dt             8.2  15.7  19.0  23.7 | 30.3  46.1  51.9  59.1 | 19.7  13.2  11.7 | 2.57  4.0 |   96  15.5 |   0.0    61    0.0   873
-2-hour cut blocks feeder             4.6  12.3  18.1  25.6 | 19.5  38.7  49.9  66.2 | 10.4  13.0  16.7 | 2.18  4.0 |   82  12.1 |   0.0    68    0.0   883
-homes more unequal rotate           75.9  75.9  75.8  75.8 | 89.5  89.8  88.9  89.6 | 75.9  75.9  75.7 | 0.00  0.0 |   77 100.0 |  22.5   106    3.0   531
-homes more unequal per_dt            6.3  11.1  13.6  18.0 | 42.2  52.7  57.4  65.4 | 13.6  10.0   9.1 | 1.89  4.0 |   96  11.7 |   0.0    61    0.0   820
-homes more unequal feeder            4.0   8.7  12.7  19.2 | 32.4  46.9  55.9  71.7 |  7.9   9.4  12.2 | 1.63  4.0 |   91   9.6 |   0.0    65    0.0   828
-noisier load rotate                 76.0  76.0  76.1  76.2 | 89.5  89.9  89.1  90.1 | 75.9  75.9  76.4 | 0.00  0.0 |   77 100.0 |  15.0   108    2.1   529
-noisier load per_dt                  9.8  16.7  19.8  24.1 | 41.4  57.9  63.7  71.3 | 20.2  14.5  13.4 | 2.72  4.0 |   84  15.5 |   0.0    56    0.0   912
-noisier load feeder                  6.3  13.7  18.8  25.8 | 29.7  50.3  61.7  78.0 | 11.7  14.2  17.7 | 2.36  4.0 |   80  12.0 |   0.0    64    0.0   917
-75% meters, no correction rotate    24.6  24.6  24.7  24.8 | 31.6  31.6  32.0  32.2 | 24.5  24.5  25.0 | 0.00  0.0 |   26   0.0 |  31.1   111  394.0   189
-75% meters, no correction per_dt     1.0   2.8   5.1   8.3 |  4.4   9.1  14.7  16.5 |  3.8   3.1   3.6 | 0.53  1.8 |   44   0.8 |   0.0    84  461.2   259
-75% meters, no correction feeder     0.5   2.0   4.7   8.6 |  2.5   7.4  13.6  17.0 |  2.3   3.0   4.2 | 0.46  1.8 |   40   0.4 |   0.0    87  470.2   258
-75% meters, feeder meter rotate     76.0  76.0  76.1  76.2 | 89.5  89.8  89.3  90.0 | 75.9  75.9  76.4 | 0.00  0.0 |   77 100.0 |  22.5   106    2.6   529
-75% meters, feeder meter per_dt     11.7  19.2  22.1  25.3 | 38.1  54.1  61.5  63.2 | 22.2  16.9  15.3 | 3.24  3.0 |   96  24.8 |   0.0    60    0.0   803
-75% meters, feeder meter feeder      8.6  16.9  22.2  27.3 | 29.4  49.4  61.9  69.6 | 14.8  17.1  19.9 | 2.97  3.0 |   91  22.3 |   0.0    67    0.0   812
-75% meters, DT audit rotate         76.0  76.0  76.1  76.2 | 89.6  89.8  89.3  90.0 | 75.9  75.9  76.4 | 0.00  0.0 |   77 100.0 |  22.5   106    2.0   529
-75% meters, DT audit per_dt         12.0  19.5  22.1  25.1 | 38.8  54.7  61.5  62.6 | 22.7  16.9  15.0 | 3.27  3.0 |   96  25.2 |   0.0    60    0.0   800
-75% meters, DT audit feeder          8.7  17.0  22.3  27.1 | 29.7  49.5  61.8  69.3 | 15.0  17.1  19.7 | 2.98  3.0 |   91  22.7 |   0.0    67    0.0   812
-10% unmetered, no correction rotate  59.5  59.5  59.6  59.7 | 71.0  71.2  71.4  71.6 | 59.4  59.4  60.0 | 0.00  0.0 |   60 100.0 |  22.5   115   55.5   421
-10% unmetered, no correction per_dt   5.3  11.2  14.5  19.3 | 21.1  33.7  39.9  46.5 | 14.4   9.7   9.0 | 1.84  4.0 |   82   9.1 |   0.0    69   38.5   716
-10% unmetered, no correction feeder   2.7   8.4  13.6  20.5 | 12.5  27.3  37.5  50.9 |  7.2   9.5  12.4 | 1.52  4.0 |   76   7.0 |   0.0    77   51.3   722
-10% unmetered, feeder meter rotate  76.0  76.0  76.1  76.2 | 89.4  89.8  89.3  90.0 | 75.9  75.9  76.4 | 0.00  0.0 |   77 100.0 |  19.3   107    1.9   529
-10% unmetered, feeder meter per_dt  10.0  18.3  21.4  26.5 | 35.8  53.3  59.0  67.2 | 22.6  15.4  13.5 | 3.01  4.0 |   96  19.8 |   0.0    62    0.0   938
-10% unmetered, feeder meter feeder   6.2  15.0  21.0  28.8 | 24.8  46.1  57.8  75.2 | 13.0  15.4  19.1 | 2.63  4.0 |   84  16.6 |   0.0    68    0.0   950
-10% unmetered, DT audit rotate      76.0  76.0  76.1  76.2 | 89.4  89.8  89.3  90.0 | 75.9  75.9  76.4 | 0.00  0.0 |   77 100.0 |  19.3   107    1.9   529
-10% unmetered, DT audit per_dt      10.0  18.3  21.5  26.5 | 35.9  53.3  59.0  67.3 | 22.7  15.4  13.5 | 3.01  4.0 |   96  19.8 |   0.0    62    0.0   938
-10% unmetered, DT audit feeder       6.2  15.1  21.0  28.8 | 24.8  46.2  57.9  75.2 | 13.1  15.4  19.1 | 2.63  4.0 |   84  16.6 |   0.0    68    0.0   951
-curved heat effect rotate           76.3  76.3  76.3  76.3 | 89.9  90.1  90.5  91.5 | 76.5  75.9  76.4 | 0.00  0.0 |   77 100.0 |  52.5   115   27.1   537
-curved heat effect per_dt            8.4  15.9  19.0  24.1 | 30.9  46.7  52.8  60.9 | 20.1  13.3  11.8 | 2.61  4.1 |   87  16.4 |   0.0    66    5.0   863
-curved heat effect feeder            4.6  12.3  18.1  26.1 | 19.6  38.7  50.4  67.9 | 10.5  13.2  16.7 | 2.19  4.1 |   80  12.3 |   0.0    69    6.5   870
+case / policy                         T1    T2    T3    T4 |   T1    T2    T3    T4 |poore mixed riche |trips  chg |worst  >30% |DT-ovl  pk%  over |solar | 23+pk  23+ovl | hot | med
+half of homes comply rotate         77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  753 |  115   54.6 |   71 |   77
+half of homes comply per_dt          9.9  21.9  27.1  34.7 | 32.4  55.3  58.6  69.3 | 23.3  20.5  19.0 | 3.67  4.0 |   79  31.9 |   0.0    59    0.0 |  753 |  161  334.3 |   80 |    0
+half of homes comply feeder          7.3  19.6  26.8  35.8 | 24.8  49.8  57.4  73.6 | 17.0  19.6  23.3 | 3.34  4.1 |   77  28.6 |   0.0    67    0.0 |  753 |  107    0.0 |   64 |    0
+5 min reconnect rotate              77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  753 |  115   54.6 |   71 |   77
+5 min reconnect per_dt               7.8  17.2  19.4  24.9 | 29.2  50.0  50.9  62.9 | 19.4  15.0  12.2 | 2.69  4.0 |   93  17.1 |   0.0    59    0.0 |  753 |  158  311.8 |   79 |    0
+5 min reconnect feeder               5.3  14.5  18.7  27.1 | 21.0  43.7  49.6  70.0 | 12.5  14.0  17.0 | 2.40  4.1 |   91  14.9 |   0.0    68    0.0 |  753 |  107    0.0 |   64 |    0
+15 min reconnect rotate             77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  753 |  115   54.6 |   71 |   77
+15 min reconnect per_dt             18.3  41.5  46.1  60.5 | 53.0  91.6  94.4 113.2 | 48.3  35.3  27.5 | 2.69  4.0 |  238  38.5 |   0.0    55    0.0 |  753 |  160  331.1 |   78 |    0
+15 min reconnect feeder             11.7  33.8  43.9  66.7 | 38.8  81.0  93.1 124.8 | 29.3  32.9  40.5 | 2.40  4.1 |  239  34.5 |   0.0    66    0.0 |  753 |  107    0.0 |   63 |    0
+one limit for the evening rotate    77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  753 |  115   54.6 |   71 |   77
+one limit for the evening per_dt     4.9  10.4  12.1  15.5 | 23.6  40.0  40.0  50.6 | 11.5   9.4   8.0 | 2.93  2.0 |   58   3.9 |   0.0    58    0.0 |  730 |  169  365.4 |   83 |    0
+one limit for the evening feeder     3.5   9.0  11.6  16.2 | 16.7  34.2  38.3  55.7 |  7.9   8.9  10.3 | 2.59  2.0 |   54   3.1 |   0.0    70    0.0 |  728 |  107    0.0 |   65 |    0
+2-hour cut blocks rotate            97.4  97.4  97.2  97.1 |108.8 109.1 109.0 108.9 | 98.0  96.7  97.1 | 0.00  0.0 |  103 100.0 |  22.5   112    0.5 |  753 |  127  171.4 |   74 |   97
+2-hour cut blocks per_dt             4.7   9.9  11.4  14.2 | 22.0  37.5  37.8  47.9 | 10.8   8.9   7.6 | 2.69  4.0 |   51   2.9 |   0.0    60    0.0 |  753 |  157  304.3 |   79 |    0
+2-hour cut blocks feeder             3.3   8.7  11.2  15.2 | 15.6  32.5  36.5  53.5 |  7.5   8.4   9.9 | 2.40  4.1 |   51   1.7 |   0.0    69    0.0 |  753 |  107    0.0 |   65 |    0
+homes more unequal rotate           77.8  77.8  77.8  77.8 | 90.8  90.6  90.7  91.1 | 77.8  77.8  77.9 | 0.00  0.0 |   81 100.0 |  15.0   116    1.8 |  744 |  115   51.4 |   71 |   77
+homes more unequal per_dt            3.5   7.3   8.5  11.3 | 33.0  45.0  44.1  54.6 |  7.7   6.9   5.9 | 2.06  4.0 |   52   3.0 |   0.0    61    0.0 |  744 |  151  243.2 |   76 |    0
+homes more unequal feeder            2.5   6.3   7.9  11.8 | 25.4  41.0  43.3  61.0 |  5.3   6.1   7.6 | 1.83  4.0 |   46   2.6 |   0.0    69    0.0 |  743 |  109    0.0 |   64 |    0
+noisier load rotate                 77.7  77.6  77.5  77.4 | 90.7  90.3  90.4  90.4 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  15.0   117    2.7 |  753 |  115   37.5 |   71 |   77
+noisier load per_dt                  5.9  10.6  11.9  14.3 | 31.9  48.6  48.8  58.9 | 11.2   9.7   8.6 | 2.82  4.0 |   50   1.5 |   0.0    57    0.0 |  753 |  158  294.6 |   78 |    0
+noisier load feeder                  4.6   9.5  12.0  15.1 | 24.5  43.1  47.8  64.0 |  8.4   9.2  10.6 | 2.56  4.1 |   41   0.8 |   0.0    65    0.0 |  752 |  110    0.0 |   64 |    0
+75% meters, no correction rotate    30.0  30.0  30.0  30.0 | 38.0  37.9  37.9  38.0 | 30.0  30.0  30.0 | 0.00  0.0 |   30   0.0 |  26.8   112  328.0 |  753 |   86    2.1 |   70 |   30
+75% meters, no correction per_dt     0.8   2.8   4.1   6.8 |  4.3   9.4  11.2  15.9 |  3.4   2.9   2.6 | 0.67  2.3 |   29   0.0 |   0.0    84  424.8 |  753 |   98    1.1 |   66 |    0
+75% meters, no correction feeder     0.4   2.1   4.0   7.2 |  2.5   7.6  10.7  16.9 |  2.3   2.6   3.5 | 0.58  2.5 |   26   0.0 |   0.0    92  430.3 |  753 |   96    0.0 |   65 |    0
+75% meters, feeder meter rotate     77.7  77.6  77.5  77.4 | 90.3  90.2  90.4  90.7 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    2.0 |  753 |  115   50.4 |   71 |   77
+75% meters, feeder meter per_dt      6.4  11.2  11.3  14.1 | 28.6  44.9  43.2  55.5 | 11.7   9.5   8.8 | 3.28  3.0 |   52   5.2 |   0.0    61    0.0 |  753 |  147  236.8 |   79 |    0
+75% meters, feeder meter feeder      5.2  10.2  11.7  15.1 | 23.0  40.6  43.4  61.4 |  9.2   9.2  10.8 | 3.05  3.2 |   47   4.4 |   0.0    67    0.0 |  753 |  107    0.0 |   64 |    0
+75% meters, DT audit rotate         77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.6 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  16.1   115    1.7 |  753 |  115   54.6 |   71 |   77
+75% meters, DT audit per_dt          6.4  11.1  11.3  14.1 | 28.7  44.8  43.2  55.3 | 11.3  10.0   8.6 | 3.29  3.0 |   52   5.1 |   0.0    61    0.0 |  753 |  147  237.9 |   77 |    0
+75% meters, DT audit feeder          5.1  10.2  11.8  14.7 | 22.7  40.2  43.4  60.7 |  9.0   9.4  10.5 | 3.03  3.1 |   47   4.0 |   0.0    67    0.0 |  753 |  107    0.0 |   64 |    0
+10% unmetered, no correction rotate  60.9  60.9  60.8  60.7 | 72.0  72.0  72.8  72.6 | 61.2  60.6  60.7 | 0.00  0.0 |   64 100.0 |  17.1   109   47.6 |  828 |  102    6.4 |   67 |   61
+10% unmetered, no correction per_dt   3.2   7.5   9.3  12.2 | 15.3  27.4  28.5  36.6 |  8.3   7.0   6.1 | 1.92  4.0 |   50   1.0 |   0.0    71   72.0 |  828 |  136   91.1 |   73 |    0
+10% unmetered, no correction feeder   2.0   6.4   9.0  13.0 |  9.8  23.0  27.1  40.6 |  5.4   6.6   8.0 | 1.68  4.1 |   43   0.8 |   0.0    80   79.1 |  828 |  108    0.0 |   65 |    0
+10% unmetered, feeder meter rotate  77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.5 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  15.0   120    3.7 |  828 |  110   25.7 |   72 |   77
+10% unmetered, feeder meter per_dt   5.7  11.3  12.6  15.4 | 26.5  43.5  43.7  54.8 | 12.2  10.0   8.6 | 3.16  4.0 |   52   3.8 |   0.0    62    0.0 |  828 |  154  264.6 |   76 |    0
+10% unmetered, feeder meter feeder   4.3  10.1  12.6  16.2 | 19.6  38.5  43.0  60.9 |  8.9   9.6  11.0 | 2.87  4.1 |   45   3.1 |   0.0    72    0.1 |  828 |  109    0.0 |   65 |    0
+10% unmetered, DT audit rotate      77.7  77.6  77.5  77.4 | 90.5  90.3  90.3  90.5 | 77.8  77.8  77.1 | 0.00  0.0 |   81 100.0 |  15.0   120    3.7 |  828 |  110   25.7 |   72 |   77
+10% unmetered, DT audit per_dt       5.7  11.3  12.6  15.5 | 26.5  43.6  43.7  54.8 | 12.3  10.0   8.6 | 3.16  4.0 |   52   3.8 |   0.0    62    0.0 |  828 |  154  265.7 |   76 |    0
+10% unmetered, DT audit feeder       4.3  10.1  12.7  16.2 | 19.6  38.5  43.0  60.9 |  8.9   9.6  11.0 | 2.87  4.1 |   45   3.1 |   0.0    72    0.1 |  828 |  108    0.0 |   65 |    0
+curved heat effect rotate           76.3  76.3  76.3  76.3 | 89.5  89.7  89.7  90.3 | 76.5  75.9  76.4 | 0.00  0.0 |   77 100.0 |  53.6   122    6.2 |  755 |  139   69.6 |   78 |   76
+curved heat effect per_dt            4.7   9.9  11.4  14.3 | 22.1  37.6  38.4  49.2 | 10.8   8.9   7.5 | 2.70  4.0 |   51   2.4 |   0.0    61    0.2 |  755 |  186  281.8 |   90 |    0
+curved heat effect feeder            3.2   8.6  11.4  15.2 | 15.3  32.3  37.3  54.9 |  7.4   8.3  10.2 | 2.40  4.1 |   42   1.4 |   0.0    69    0.3 |  754 |  107    0.0 |   65 |    0
 
 ## Other random feeders, budget 60%
-case / policy                         T1    T2    T3    T4 |   T1    T2    T3    T4 |poore mixed riche |trips  chg |worst  >30% |DT-ovl  pk%  over defer
-seed 8 rotate                       79.0  79.0  79.1  79.1 | 92.2  92.5  92.6  92.5 | 79.0  79.0  79.3 | 0.00  0.0 |   81 100.0 |  15.0   109    3.8   541
-seed 8 per_dt                        7.8  16.2  20.2  24.8 | 28.3  48.9  54.7  65.6 | 19.6  13.7  13.0 | 2.66  4.0 |   87  16.0 |   0.0    57    0.0   896
-seed 8 feeder                        5.1  13.4  19.6  26.5 | 20.3  42.3  53.9  71.6 | 11.4  14.4  17.1 | 2.36  4.0 |   84  13.3 |   0.0    65    0.0   904
-seed 9 rotate                       83.3  83.3  83.4  83.4 | 97.3  97.8  98.5  99.7 | 83.3  83.3  83.6 | 0.00  0.0 |   86 100.0 | 109.3   131    3.2   606
-seed 9 per_dt                        8.5  18.7  21.4  27.5 | 30.0  60.0  57.9  72.9 | 21.4  15.3  14.4 | 2.97  4.0 |   89  18.7 |   0.0    58    0.0   989
-seed 9 feeder                        5.6  15.5  21.1  29.4 | 21.3  51.9  58.1  79.6 | 12.8  16.1  18.7 | 2.66  4.0 |   86  15.9 |   0.0    68    0.1   999
-seed 10 rotate                      80.3  80.3  80.4  80.5 | 93.2  93.5  93.5  93.6 | 80.2  80.2  80.7 | 0.00  0.0 |   81 100.0 |  13.9   103    1.0   545
-seed 10 per_dt                       8.4  17.6  20.4  24.6 | 31.6  53.6  56.9  59.3 | 20.6  14.2  13.5 | 2.79  4.0 |   87  17.5 |   0.0    58    0.0   900
-seed 10 feeder                       5.7  14.4  20.1  27.1 | 23.5  45.7  56.4  67.4 | 12.2  15.4  17.5 | 2.49  4.0 |   86  14.7 |   0.0    67    0.0   912
+case / policy                         T1    T2    T3    T4 |   T1    T2    T3    T4 |poore mixed riche |trips  chg |worst  >30% |DT-ovl  pk%  over |solar | 23+pk  23+ovl | hot | med
+seed 8 rotate                       87.5  87.5  87.4  87.3 |101.4 101.3 101.1 101.4 | 87.6  87.6  87.1 | 0.00  0.0 |   90 100.0 |  48.2   118    3.7 |  772 |  126  102.9 |   82 |   87
+seed 8 per_dt                        5.4  10.6  12.4  15.9 | 23.6  42.8  44.3  57.7 | 12.0   9.5   8.3 | 3.04  4.0 |   49   4.3 |   0.0    58    0.0 |  772 |  177  376.1 |   89 |    0
+seed 8 feeder                        3.8   9.1  12.1  16.7 | 16.9  34.9  42.0  65.3 |  8.0   9.4  10.4 | 2.71  4.0 |   47   3.4 |   0.0    62    0.0 |  772 |  110    0.0 |   66 |    0
+seed 9 rotate                       83.0  83.0  82.9  82.8 | 96.3  96.9  96.5  96.5 | 83.3  82.7  82.9 | 0.00  0.0 |   86 100.0 |  52.5   115    4.4 |  771 |  123   96.4 |   76 |   83
+seed 9 per_dt                        4.9   9.9  11.9  15.7 | 22.9  39.7  43.9  54.2 | 11.2   8.9   8.4 | 2.86  4.0 |   46   3.8 |   0.0    59    0.0 |  771 |  171  375.0 |   88 |    0
+seed 9 feeder                        3.6   8.6  12.1  16.5 | 17.2  33.9  43.0  58.6 |  7.9   8.9  10.6 | 2.62  4.0 |   46   2.7 |   0.0    67    0.0 |  771 |  109    0.0 |   67 |    0
+seed 10 rotate                      78.9  78.9  78.8  78.8 | 92.1  92.1  91.8  91.6 | 79.0  79.0  78.6 | 0.00  0.0 |   81 100.0 |  39.6   109    6.6 |  760 |  116   58.9 |   71 |   79
+seed 10 per_dt                       5.4  10.6  12.2  14.9 | 24.1  42.2  43.2  50.4 | 12.0   9.0   8.4 | 2.91  4.0 |   44   4.1 |   0.0    60    0.0 |  760 |  164  348.2 |   80 |    0
+seed 10 feeder                       3.9   8.9  12.3  15.2 | 17.7  35.5  42.8  54.8 |  8.1   9.1  10.2 | 2.60  4.3 |   45   3.0 |   0.0    67    0.0 |  759 |  109    0.0 |   65 |    0
 
 ## No shortage: only transformer overloads (the warning sets the limits)
-case / policy                         T1    T2    T3    T4 |   T1    T2    T3    T4 |poore mixed riche |trips  chg |worst  >30% |DT-ovl  pk%  over defer
-no budget none                       0.0   0.0   0.0   0.0 |  0.0   0.0   0.0   0.0 |  0.0   0.0   0.0 | 0.00  0.0 |    0   0.0 |  39.6   111    0.0     0
-no budget feeder                     0.0   0.0   0.2   0.4 |  0.1   0.2   0.6   0.9 |  0.1   0.2   0.1 | 0.02  0.2 |    6   0.0 |   3.2   104    0.0    11
-no budget, curved heat none          0.0   0.0   0.0   0.0 |  0.0   0.0   0.0   0.0 |  0.0   0.0   0.0 | 0.00  0.0 |    0   0.0 | 120.0   121    0.0     0
-no budget, curved heat feeder        0.3   0.9   1.5   3.4 |  1.5   3.3   5.0   8.7 |  1.4   1.2   1.0 | 0.18  0.9 |   19   0.0 |   1.1   103    0.0   111
-no budget, 75% meters none           0.0   0.0   0.0   0.0 |  0.0   0.0   0.0   0.0 |  0.0   0.0   0.0 | 0.00  0.0 |    0   0.0 |  39.6   111    0.0     0
-no budget, 75% meters feeder         0.0   0.1   0.3   0.5 |  0.1   0.5   1.0   1.1 |  0.2   0.3   0.1 | 0.03  0.2 |   17   0.0 |   8.6   104    0.0    16
-no budget, 75% meters, DT audit none   0.0   0.0   0.0   0.0 |  0.0   0.0   0.0   0.0 |  0.0   0.0   0.0 | 0.00  0.0 |    0   0.0 |  39.6   111    0.0     0
-no budget, 75% meters, DT audit feeder   0.0   0.1   0.2   0.3 |  0.0   0.2   0.6   0.8 |  0.1   0.1   0.0 | 0.02  0.1 |    8   0.0 |   4.3   104    0.0     9
-no budget, 10% unmetered none        0.0   0.0   0.0   0.0 |  0.0   0.0   0.0   0.0 |  0.0   0.0   0.0 | 0.00  0.0 |    0   0.0 |  35.4   115    0.0     0
-no budget, 10% unmetered feeder      0.0   0.1   0.2   0.5 |  0.0   0.3   0.6   1.2 |  0.2   0.2   0.1 | 0.02  0.2 |   11   0.0 |   4.3   103    0.0    11
-no budget, 10% unmet., DT audit none   0.0   0.0   0.0   0.0 |  0.0   0.0   0.0   0.0 |  0.0   0.0   0.0 | 0.00  0.0 |    0   0.0 |  35.4   115    0.0     0
-no budget, 10% unmet., DT audit feeder   0.0   0.1   0.2   0.5 |  0.1   0.3   0.5   1.0 |  0.1   0.2   0.0 | 0.02  0.2 |    9   0.0 |   5.4   103    0.0    11
+case / policy                         T1    T2    T3    T4 |   T1    T2    T3    T4 |poore mixed riche |trips  chg |worst  >30% |DT-ovl  pk%  over |solar | 23+pk  23+ovl | hot | med
+no budget none                       0.0   0.0   0.0   0.0 |  0.0   0.0   0.0   0.0 |  0.0   0.0   0.0 | 0.00  0.0 |    0   0.0 |  33.2   115    0.0 |  753 |   56    0.0 |   73 |    0
+no budget feeder                     0.0   0.0   0.0   0.2 |  0.0   0.0   0.2   0.6 |  0.0   0.1   0.0 | 0.01  0.1 |    7   0.0 |  11.8   105    0.0 |  753 |   59    0.0 |   69 |    0
+
+## No shortage, other cases
+case / policy                         T1    T2    T3    T4 |   T1    T2    T3    T4 |poore mixed riche |trips  chg |worst  >30% |DT-ovl  pk%  over |solar | 23+pk  23+ovl | hot | med
+no budget, curved heat none          0.0   0.0   0.0   0.0 |  0.0   0.0   0.0   0.0 |  0.0   0.0   0.0 | 0.00  0.0 |    0   0.0 | 106.1   122    0.0 |  755 |   60    0.0 |   76 |    0
+no budget, curved heat feeder        0.0   0.1   0.3   0.8 |  0.2   0.4   1.0   2.2 |  0.2   0.3   0.2 | 0.05  0.3 |   11   0.0 |   5.4   104    0.0 |  755 |   85    0.0 |   68 |    0
+no budget, 75% meters none           0.0   0.0   0.0   0.0 |  0.0   0.0   0.0   0.0 |  0.0   0.0   0.0 | 0.00  0.0 |    0   0.0 |  33.2   115    0.0 |  753 |   56    0.0 |   73 |    0
+no budget, 75% meters feeder         0.0   0.1   0.2   0.6 |  0.1   0.4   0.6   1.2 |  0.2   0.1   0.3 | 0.03  0.2 |   20   0.0 |  10.7   111    0.0 |  753 |   61    0.0 |   70 |    0
+no budget, 75% meters, DT audit none   0.0   0.0   0.0   0.0 |  0.0   0.0   0.0   0.0 |  0.0   0.0   0.0 | 0.00  0.0 |    0   0.0 |  33.2   115    0.0 |  753 |   56    0.0 |   73 |    0
+no budget, 75% meters, DT audit feeder   0.0   0.0   0.0   0.1 |  0.0   0.0   0.2   0.2 |  0.0   0.1   0.0 | 0.01  0.1 |    5   0.0 |  17.1   108    0.0 |  753 |   58    0.0 |   69 |    0
+no budget, 10% unmetered none        0.0   0.0   0.0   0.0 |  0.0   0.0   0.0   0.0 |  0.0   0.0   0.0 | 0.00  0.0 |    0   0.0 |  25.7   120    0.0 |  828 |   56    0.0 |   73 |    0
+no budget, 10% unmetered feeder      0.0   0.0   0.1   0.1 |  0.0   0.0   0.2   0.3 |  0.0   0.1   0.0 | 0.01  0.1 |    7   0.0 |  13.9   113    0.0 |  828 |   58    0.0 |   70 |    0
+no budget, 10% unmet., DT audit none   0.0   0.0   0.0   0.0 |  0.0   0.0   0.0   0.0 |  0.0   0.0   0.0 | 0.00  0.0 |    0   0.0 |  25.7   120    0.0 |  828 |   56    0.0 |   73 |    0
+no budget, 10% unmet., DT audit feeder   0.0   0.0   0.0   0.2 |  0.0   0.1   0.2   0.4 |  0.0   0.1   0.0 | 0.01  0.1 |    7   0.0 |  13.9   113    0.0 |  828 |   58    0.0 |   70 |    0
 
 ## Noon overload warning (12:00 for 18:00-23:00), scored on the 14 test days only. caught/false alarms
-feeder seed 7                  overloads  15/280 | FeederFlex 14 caught  16 false | yesterday>rating  0/  9 | yesterday x weather 13/ 26 | meters no weather  0/  6 | peak error 3.5% | overload median 3.7%, max 11% above rating
-feeder seed 8                  overloads  14/280 | FeederFlex  5 caught   5 false | yesterday>rating  2/ 17 | yesterday x weather  7/ 27 | meters no weather  3/ 13 | peak error 3.7% | overload median 1.6%, max 9% above rating
-feeder seed 9                  overloads  59/280 | FeederFlex 52 caught  14 false | yesterday>rating  7/ 57 | yesterday x weather 50/ 42 | meters no weather 14/ 23 | peak error 2.9% | overload median 5.1%, max 31% above rating
-feeder seed 10                 overloads  18/280 | FeederFlex  5 caught   6 false | yesterday>rating  1/ 10 | yesterday x weather  6/ 24 | meters no weather  0/  3 | peak error 3.4% | overload median 2.4%, max 15% above rating
-feeder seed 11                 overloads  17/280 | FeederFlex 14 caught  16 false | yesterday>rating  5/ 23 | yesterday x weather  9/ 20 | meters no weather  5/ 35 | peak error 5.0% | overload median 4.8%, max 9% above rating
-feeder seed 12                 overloads  15/280 | FeederFlex  8 caught   6 false | yesterday>rating  2/ 13 | yesterday x weather  7/ 25 | meters no weather  2/  3 | peak error 3.0% | overload median 1.6%, max 6% above rating
-seed 7, weather forecast +-2.5C overloads  15/280 | FeederFlex 14 caught  20 false | yesterday>rating  0/  9 | yesterday x weather 14/ 38 | meters no weather  0/ 12 | peak error 3.8% | overload median 3.7%, max 11% above rating
-seed 7, curved heat effect     overloads  32/280 | FeederFlex 31 caught  66 false | yesterday>rating  0/ 19 | yesterday x weather 31/ 66 | meters no weather 10/ 86 | peak error 9.5% | overload median 7.7%, max 21% above rating
-seed 7, 75% meters             overloads  15/280 | FeederFlex 13 caught  27 false | yesterday>rating  3/ 14 | yesterday x weather 15/ 51 | meters no weather  5/ 30 | peak error 4.7% | overload median 3.7%, max 11% above rating
-seed 7, 75% meters, DT audit   overloads  15/280 | FeederFlex 13 caught  15 false | yesterday>rating  1/ 11 | yesterday x weather 13/ 31 | meters no weather  0/  6 | peak error 3.4% | overload median 3.7%, max 11% above rating
-seed 7, 10% unmetered          overloads  16/280 | FeederFlex 14 caught  13 false | yesterday>rating  0/  9 | yesterday x weather 14/ 23 | meters no weather  0/  5 | peak error 3.4% | overload median 3.7%, max 15% above rating
-seed 7, 10% unmetered, DT audit overloads  16/280 | FeederFlex 14 caught  14 false | yesterday>rating  0/  9 | yesterday x weather 14/ 23 | meters no weather  0/  5 | peak error 3.5% | overload median 3.7%, max 15% above rating
+feeder seed 7                  overloads  17/280 | FeederFlex 11 caught  12 false | yesterday>rating  1/ 16 | yesterday x weather  5/ 29 | meters no weather  4/ 11 | peak error 3.3% | overload median 2.7%, max 15% above rating
+feeder seed 8                  overloads  33/280 | FeederFlex 28 caught  38 false | yesterday>rating  5/ 24 | yesterday x weather 22/ 37 | meters no weather 19/ 49 | peak error 4.4% | overload median 3.3%, max 19% above rating
+feeder seed 9                  overloads  46/280 | FeederFlex 29 caught  21 false | yesterday>rating 12/ 44 | yesterday x weather 25/ 43 | meters no weather 10/ 20 | peak error 4.3% | overload median 2.8%, max 15% above rating
+feeder seed 10                 overloads  32/280 | FeederFlex 16 caught  14 false | yesterday>rating  5/ 19 | yesterday x weather 22/ 32 | meters no weather  7/  6 | peak error 4.3% | overload median 2.9%, max 9% above rating
+feeder seed 11                 overloads  20/280 | FeederFlex  9 caught  20 false | yesterday>rating  5/ 15 | yesterday x weather 11/ 18 | meters no weather  2/ 20 | peak error 4.7% | overload median 2.9%, max 9% above rating
+feeder seed 12                 overloads  14/280 | FeederFlex  9 caught  26 false | yesterday>rating  2/ 25 | yesterday x weather  3/ 23 | meters no weather  7/ 15 | peak error 4.8% | overload median 2.3%, max 7% above rating
+seed 7, weather forecast +-2.5C overloads  17/280 | FeederFlex  4 caught   7 false | yesterday>rating  1/ 16 | yesterday x weather  3/ 37 | meters no weather  0/  7 | peak error 3.7% | overload median 2.7%, max 15% above rating
+seed 7, curved heat effect     overloads  32/280 | FeederFlex 29 caught  10 false | yesterday>rating  1/ 31 | yesterday x weather 22/ 36 | meters no weather  4/ 14 | peak error 4.2% | overload median 5.9%, max 22% above rating
+seed 7, 75% meters             overloads  17/280 | FeederFlex 12 caught  44 false | yesterday>rating  2/ 39 | yesterday x weather 10/ 64 | meters no weather 11/ 54 | peak error 5.5% | overload median 2.7%, max 15% above rating
+seed 7, 75% meters, DT audit   overloads  17/280 | FeederFlex 11 caught  11 false | yesterday>rating  1/ 19 | yesterday x weather  4/ 37 | meters no weather  4/ 12 | peak error 3.3% | overload median 2.7%, max 15% above rating
+seed 7, 10% unmetered          overloads  15/280 | FeederFlex 10 caught  11 false | yesterday>rating  0/ 13 | yesterday x weather  3/ 26 | meters no weather  0/  8 | peak error 3.6% | overload median 2.2%, max 20% above rating
+seed 7, 10% unmetered, DT audit overloads  15/280 | FeederFlex  9 caught  11 false | yesterday>rating  0/ 13 | yesterday x weather  3/ 26 | meters no weather  0/  8 | peak error 3.6% | overload median 2.2%, max 20% above rating
 
-Six feeders together: 138 overloaded transformer-evenings out of 1680
-  FeederFlex warning     caught  98 (71%), false alarms  63, missed  40, right when it warns 61%
-  yesterday over rating  caught  17 (12%), false alarms 129, missed 121, right when it warns 12%
-  yesterday x weather    caught  92 (67%), false alarms 164, missed  46, right when it warns 36%
-  meters, no weather     caught  24 (17%), false alarms  83, missed 114, right when it warns 22%
+Six feeders together: 162 overloaded transformer-evenings out of 1680
+  FeederFlex warning     caught 102 (63%), false alarms 131, missed  60, right when it warns 44%
+  yesterday over rating  caught  30 (19%), false alarms 143, missed 132, right when it warns 17%
+  yesterday x weather    caught  88 (54%), false alarms 182, missed  74, right when it warns 33%
+  meters, no weather     caught  49 (30%), false alarms 121, missed 113, right when it warns 29%
   A meter on the transformer itself sees every overload, but only as it happens; this warning comes at 12:00, 6 hours before the evening peak. The overloads here are mild; failures are not modelled.
+
+## No shortage, six feeders: transformer-minutes above rating per evening, no control -> FeederFlex
+  seed 7: 33.2 -> 11.8, highest DT load 115% -> 105%
+  seed 8: 84.6 -> 51.4, highest DT load 119% -> 112%
+  seed 9: 103.9 -> 54.6, highest DT load 115% -> 111%
+  seed 10: 65.4 -> 53.6, highest DT load 109% -> 109%
+  seed 11: 40.7 -> 34.3, highest DT load 109% -> 109%
+  seed 12: 24.6 -> 6.4, highest DT load 107% -> 105%
+
+## What the warning is worth in rupees, one feeder of 20 transformers (100 kVA), per year
+  Failures a year at Maharashtra's 8.85%: 1.77; cost per failure Rs 37,830 to 47,113 (80% repaired, 20% replaced)
+  All failures together: Rs 66,959 to 83,390 a year
+  If 10% of failures are overload-driven and half of those are prevented: Rs 3,348 to 4,170 a year
+  If 25% of failures are overload-driven and half of those are prevented: Rs 8,370 to 10,424 a year
+  If 50% of failures are overload-driven and half of those are prevented: Rs 16,740 to 20,848 a year
+  Insulation ageing saved by FeederFlex in the simulation (no shortage, 60 hot evenings a year): 0.01 equivalent hours per evening for all 20 DTs, worth Rs 1 a year at Rs 0.657 per hour of a 25-year life
+  For scale: the meter contractor's fee for the feeder's 3100 meters is Rs 2,232,000 to 2,938,800 a year
+  Where ageing does matter: one 100 kVA DT at 150% for 3 hours at 38 C reaches a 126 C hot spot and uses 72 equivalent hours (Rs 47) in one evening.

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import FeederNotices from './FeederNotices'
 import { api, wiringLabel } from './api'
 import type { Any } from './api'
 import type { Lang } from './i18n'
@@ -93,6 +94,12 @@ export default function Household({ step, fault }: { step: number; fault: boolea
             <div className="note">{L('simNote')}</div>
           </div>
         )}
+      </div>
+      <div style={{ maxWidth: 520, margin: '16px auto 0' }}>
+        <div className="note" style={{ marginBottom: 6 }}>
+          With the whole-feeder layer, a home also gets these messages on a shortage evening:
+        </div>
+        <FeederNotices key={lang} initial={lang} />
       </div>
     </div>
   )

@@ -1,0 +1,58 @@
+# FeederFlex: handover
+
+For whoever picks this up next, including Claude Code on a Windows PC. Last updated 29 Dec 2026.
+
+## What the project is
+
+An entry for the Schneider Electric Yuva Yodha Energy Tech Hackathon 2026, Challenge 03 (grid reliability and renewable intermittency). The working prototype is in `prototype/`.
+
+The story, in the order to tell it:
+
+1. **Problem.** On hot evenings, after solar has stopped, Indian distribution transformers overload, and almost none has a meter that sees it coming. When a feeder is short, the DISCOM switches whole transformers or feeders off in turn, so every home loses lights and fans.
+2. **Predict.** At 12:00 FeederFlex forecasts each transformer's 18:00 to 23:00 peak from the home smart meters' 15-minute readings and the weather forecast, and warns which ones will go over their rating.
+3. **Share.** On warned transformers, or when the whole feeder is short, it sets a limit on every home's smart meter instead of cutting transformers. Every home keeps an equal 300 W lifeline, the rest is shared across the feeder, and no transformer goes above its rating. Homes on a medical-device register are never limited.
+4. **Solar.** A substation solar plant (as in Maharashtra's MSKVY 2.0) covers the afternoon; the shortage starts after sunset. The noon message asks homes to run heavy appliances in the afternoon.
+5. **After 23:00.** Limits are released in steps so returning pumps and geysers do not overload transformers.
+6. **Proof, money, risks.** All numbers are simulated: `prototype/docs/RESULTS.md` (Update 3 and Update 4), `prototype/docs/feeder_results.txt`. Sources: `prototype/docs/EVIDENCE.md`.
+
+The pitch, demo walk-through and judge Q&A are in the review doc on claude.ai ("FeederFlex: direction, gaps and pitch"). A one-transformer co-op battery model and an optional e-rickshaw charging hub are older parts of the same app (tabs other than "Whole feeder").
+
+## Run and test
+
+Windows (PowerShell, Python 3.11+ and Node.js 20+ for the first build):
+
+```
+cd prototype
+powershell -ExecutionPolicy Bypass -File run.ps1     # creates .venv, builds the frontend, serves http://localhost:8000
+powershell -ExecutionPolicy Bypass -File test.ps1    # backend tests
+```
+
+Or double-click `prototype\run.bat`. On Linux or macOS: `prototype/run.sh`.
+
+- Backend tests: `cd prototype/backend && ..\.venv\Scripts\python -m pytest -q` (64 tests, about 2 minutes).
+- Feeder results tables: `cd prototype/backend && set PYTHONPATH=. && ..\.venv\Scripts\python scripts\results_feeder.py > ..\docs\feeder_results.txt` (about 2 minutes).
+- Frontend: `cd prototype/frontend && npm install && npm run build && npm run lint`. Dev server: `npm run dev` (proxies /api to port 8000).
+- Screen smoke test (optional, needs the app running): `cd prototype/frontend && npm i --no-save jsdom@24 && node scripts/smoke.mjs`. It clicks through every tab and checks the text; it cannot see layout or charts.
+- Real meter data test (needs normal internet, about 1.1 GB): `cd prototype/backend/scripts/realdata && ..\..\..\.venv\Scripts\python run_all.py`. Downloads the CEEW Mathura/Bareilly data (CC0) and Open-Meteo temperatures (CC BY 4.0, credit "Weather data by Open-Meteo.com"), then scores the noon warning on it. Not run yet: the build machine's network blocked both hosts.
+
+Code map (backend `prototype/backend/feederflex/`): `feeder.py` whole-feeder model and policies, `forecast.py` noon forecast and warning, `economics.py` costs and the rupee value, `api.py` FastAPI (`GET /api/feeder`), plus the older one-transformer modules. Frontend `prototype/frontend/src/Feeder.tsx` is the first tab; `FeederNotices.tsx` holds the household messages (English and Marathi).
+
+## Decided
+
+- Core = noon overload warning + fair limits across the whole feeder. E-rickshaw hub = optional scenario. Cold storage, water pumps and day-before notices were discussed and not picked.
+- The controller uses only what a DISCOM can see (meter totals, feeder meter, weather, ratings). It never uses a home's hidden basic share.
+- Equal 300 W lifeline (own-history allowances were tested and hurt the poorest).
+- Limits change at most once an hour; 2-minute automatic reconnect; three tries then a 30-minute lockout.
+- Legal route to ask for: a MERC order under Section 23 of the Electricity Act for one pilot feeder, inside MSEDCL's demand-flexibility portfolio. No "sandbox" claim.
+- Never claim: every home keeps its lights, fewer transformer failures, more revenue, or a proven gap in Schneider's products.
+- Changes go out as a patch and zip: the GitHub repo is a friend's and the user's account cannot push to it.
+
+## Still open
+
+- Test the warning on real meter data (scripts ready, see above).
+- Regulator approval; whether a meter trip counts as an interruption (MERC 2021: over 3 minutes is "sustained").
+- How homes accept 2 to 3 meter trips an evening; richer homes lose more basic power with an equal lifeline.
+- Transformer heating and failures: ageing at the simulated loads is close to nothing; the rupee case rests on avoided failures, whose overload share is unknown.
+- The Marathi text needs review by a native speaker.
+- The screens have never been looked at in a real browser: run the app and check layout, charts and the phone view.
+- Polish, demo recording and rehearsal.

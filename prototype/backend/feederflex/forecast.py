@@ -91,10 +91,11 @@ def fit_weather(f) -> tuple[float, float]:
     best = None
     for beta in np.linspace(0, 0.15, 151):
         fcp = prof * np.array([_factor(f, d, beta) for d in days])[None, :]
-        sse = float(((fcp - act) ** 2).sum())
+        g = float(np.median(act / fcp))           # a 7-day average is smoother than one evening: peak factor
+        sse = float(((g * fcp - act) ** 2).sum())
         if best is None or sse < best[0]:
-            best = (sse, beta, float(np.median(np.abs(fcp - act) / act)))
-    return float(best[1]), best[2]
+            best = (sse, beta, float(np.median(np.abs(g * fcp - act) / act)), g)
+    return float(best[1]), best[2], best[3]
 
 
 def make_forecasts(f, frozen_from: int | None = None) -> dict:
@@ -102,7 +103,7 @@ def make_forecasts(f, frozen_from: int | None = None) -> dict:
     of limited evenings show limited, not true, demand, so the history window stops at
     the first shortage day."""
     p = f.p
-    beta, err = fit_weather(f)
+    beta, err, peak_g = fit_weather(f)
     home_step = []
     for dt in f.dts:
         m = metered(dt)
@@ -115,7 +116,7 @@ def make_forecasts(f, frozen_from: int | None = None) -> dict:
     dt_step = metered_dt * ratios[:, None]
     feeder = sum(dt.true_load() for dt in f.dts)
     ref = float(np.median(evening_peaks(feeder, p.days)[:p.train_days]))
-    return dict(beta=beta, train_error=err, home_step=home_step, dt_step=dt_step,
+    return dict(beta=beta, train_error=err, peak_factor=peak_g, home_step=home_step, dt_step=dt_step,
                 dt_unlimited_step=dt_step - metered_dt, audit_ratio=ratios,
                 feeder_ref_peak=ref, frozen_from=frozen_from, T=f.T)
 
@@ -137,8 +138,9 @@ def evaluate_warning(f, fc: dict) -> dict:
     thr = (1 - fc["train_error"]) * ratings[:, None]
     act = np.array([evening_peaks(dt.true_load(), p.days) for dt in f.dts])            # (n, days)
     met = np.array([evening_peaks(metered(dt).sum(axis=1), p.days) * r for dt, r in zip(f.dts, fc["audit_ratio"])])
-    fcp = fc["dt_step"][:, :p.days * STEPS_PER_DAY].reshape(len(f.dts), p.days, STEPS_PER_DAY)[:, :, EVE0:EVE1].max(axis=2)
-    nowx = np.array([[_profile(metered(dt), d).sum(axis=1)[EVE0:EVE1].max() * r for d in test]
+    fcp = fc["peak_factor"] * fc["dt_step"][:, :p.days * STEPS_PER_DAY].reshape(
+        len(f.dts), p.days, STEPS_PER_DAY)[:, :, EVE0:EVE1].max(axis=2)
+    nowx = np.array([[_profile(metered(dt), d).sum(axis=1)[EVE0:EVE1].max() * r * fc["peak_factor"] for d in test]
                      for dt, r in zip(f.dts, fc["audit_ratio"])])
     yw = met[:, test - 1] * np.array([_factor(f, d, fc["beta"]) for d in test])[None, :]
     actual = act[:, test] > ratings[:, None]
