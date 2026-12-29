@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from . import compare as C
-from . import economics, views
+from . import economics, feeder as FD, views
 from .dispatch import POLICIES
 from .engine import PRESETS, SHORTAGE_CAP_KW, START_PRESET, Params, Simulation
 from .scenario import TIER_NAMES, WIRING_LABEL, WIRINGS, find_solar_csv
@@ -194,10 +194,39 @@ def capsweep(battery_kwh: float = 20.0, solar_kwp: float = 60.0, days: int = 7,
     return res
 
 
+_FEEDER_CACHE: dict = {}
+_FEEDER_LOCK = threading.Lock()
+
+
+@app.get("/api/feeder")
+def feeder(budget_pct: Optional[int] = Query(60), seed: int = Query(7, ge=0, le=999),
+           response: float = Query(0.8, ge=0.0, le=1.0), reconnect_min: float = Query(5.0, ge=0.0, le=15.0),
+           cut_minutes: int = Query(60, ge=15, le=240)):
+    """Feeder layer: 20 transformers, rotating cuts vs meter caps, and the overload warning.
+    budget_pct: evening feeder budget as % of the typical feeder peak; 0 or missing = no shortage."""
+    if budget_pct is not None and budget_pct != 0 and not 20 <= budget_pct <= 100:
+        raise HTTPException(422, "budget_pct must be 20 to 100, or 0 for no shortage")
+    if cut_minutes % 15:
+        raise HTTPException(422, "cut_minutes must be a multiple of 15")
+    frac = None if not budget_pct else budget_pct / 100
+    key = (frac, seed, round(response, 3), round(reconnect_min, 2), cut_minutes)
+    with _FEEDER_LOCK:
+        hit = _FEEDER_CACHE.get(key)
+    if hit is None:
+        hit = FD.compare(FD.FeederParams(budget_frac=frac, seed=seed, response=response,
+                                         reconnect_min=reconnect_min, cut_minutes=cut_minutes))
+        with _FEEDER_LOCK:
+            if len(_FEEDER_CACHE) > 64:
+                _FEEDER_CACHE.clear()
+            _FEEDER_CACHE[key] = hit
+    return hit
+
+
 @app.on_event("startup")
 def warm():
     def _w():
         try:
+            feeder(60, 7, 0.8, 5.0, 60)
             C.compare(_start_params())
         except Exception:
             pass

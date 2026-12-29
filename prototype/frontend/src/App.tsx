@@ -1,12 +1,14 @@
 import { useState } from 'react'
 import Compare from './Compare'
 import Discom from './Discom'
+import Feeder from './Feeder'
 import Household from './Household'
 import Operator from './Operator'
 import { useSim } from './useSim'
 
 const TABS = [
-  ['discom', 'DISCOM view'],
+  ['feeder', 'Whole feeder (DISCOM)'],
+  ['discom', 'One transformer'],
   ['operator', 'Co-op operator'],
   ['household', 'Household app'],
   ['compare', 'Compare'],
@@ -14,13 +16,13 @@ const TABS = [
 
 export default function App() {
   const sim = useSim()
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>('discom')
+  const [tab, setTab] = useState<(typeof TABS)[number][0]>('feeder')
   const { meta, st, err } = sim
   return (
     <>
       <header className="top">
         <span className="brand">Feeder Flex</span>
-        <span className="tag">{meta?.feeder_label ?? 'Simulated feeder: 150 homes'}</span>
+        <span className="tag">{tab === 'feeder' ? 'Simulated feeder: 20 transformers, 3,100 homes' : `${meta?.feeder_label ?? 'Simulated feeder: 150 homes'} on one transformer`}</span>
         <span className="tag">Meters: {meta?.meter_source ?? '...'}</span>
         <span className="tag">Solar: {st?.solar?.label ?? meta?.solar?.label ?? '...'}
           {st?.solar?.label === 'public data' ? ' (PVGIS, Nashik 2020)' : ''}</span>
@@ -31,6 +33,7 @@ export default function App() {
       </nav>
       <main>
         {err && <div className="bad">API error: {err}</div>}
+        {tab === 'feeder' && <Feeder />}
         {tab === 'discom' && <Discom sim={sim} />}
         {tab === 'operator' && <Operator sim={sim} />}
         {tab === 'household' && st && <Household step={st.step} fault={st.fault} />}

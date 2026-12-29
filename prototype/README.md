@@ -1,6 +1,10 @@
 # Feeder Flex prototype
 
-A working prototype of the Feeder Flex controller from Phase 1, with a live optimiser, a REST API and a web dashboard. One feeder with 150 simulated homes in 4 tiers, one shared 20 kWh / 10 kW battery, 60 kWp solar, and a DISCOM evening import limit (40.7 kW by default, 14 kW as a stress test).
+**The story in one line.** When an Indian feeder is short of power in the evening, the DISCOM today switches whole transformers off in turn, so every home on them loses lights and fans too. FeederFlex uses the smart meters India is already installing to do two things instead: at noon it predicts which transformers will overload tonight, and in the evening it shares the power that is there so every home keeps its basic load (lights, fan, phone, fridge) and only heavy appliances wait.
+
+The app opens on **Whole feeder (DISCOM)**: 20 transformers, 3,100 simulated homes, today's rotating cuts against FeederFlex, the noon warning for each transformer, and how often that warning was right on days it was not fitted on (`docs/RESULTS.md`, Update 3). The other tabs zoom into one transformer with 150 homes, where a co-op battery, solar and an optional e-rickshaw hub can be added.
+
+The one-transformer part: a live optimiser, a REST API and a web dashboard. 150 simulated homes on one transformer in 4 tiers, one shared 20 kWh / 10 kW battery, 60 kWp solar, and a DISCOM evening import limit (40.7 kW by default, 14 kW as a stress test).
 
 The controller keeps feeder import under the evening limit, runs the shared battery, and delays flexible loads (pumps, geysers, ACs). Fair rule: every house gets at least 95% of its basic load (lights, fan, phone charging, fridge) every day when the feeder allows; days where it can't are counted and reported. Homes are controlled through a load cap on their smart meter, never below the basic load unless the feeder itself is short. If the controller fails, the caps are lifted. An optional e-rickshaw charging hub can be added; its charging is moved out of the evening peak and every vehicle is ready by 06:00.
 
@@ -12,7 +16,7 @@ The controller keeps feeder import under the evening limit, runs the shared batt
 
 Or with Docker: `docker build -t feederflex . && docker run -p 8000:8000 feederflex`.
 
-Tests: `cd backend && ../.venv/bin/python -m pytest` (40 tests, about 30 s). Frontend dev: `cd frontend && npm run dev` (proxies /api to port 8000).
+Tests: `cd backend && ../.venv/bin/python -m pytest` (51 tests, about 80 s). Frontend dev: `cd frontend && npm run dev` (proxies /api to port 8000).
 
 ## Architecture
 
@@ -26,15 +30,23 @@ backend/feederflex/
   metrics.py     dark minutes per tier, ENS, fairness gap, interruptions, import vs limit
   economics.py   fee Rs50 + Rs3.97/unit, per-tier monthly bill with PM Surya Ghar CFA case
   compare.py     all-policy comparison and evening-limit sweep (sweep_cache.json is precomputed)
+  feeder.py      whole feeder: 20 transformers, home-by-home meter limits with trips, rotating cuts for comparison
+  forecast.py    noon forecast of each transformer's evening peak from home meter data and weather; overload warning
   api.py         FastAPI app, also serves frontend/dist
-frontend/        Vite + React + TypeScript + Recharts: DISCOM view, Co-op operator, Household app (English/Marathi), Compare
+frontend/        Vite + React + TypeScript + Recharts: Whole feeder, One transformer, Co-op operator, Household app (English/Marathi), Compare
 ```
 
-API: `POST /api/sim/start`, `GET /api/sim/state`, `POST /api/sim/step?n=`, `POST /api/sim/fault`, `GET /api/compare`, `GET /api/capsweep`, `GET /api/household/{id}`, `GET /api/economics`, `GET /api/meta`.
+API: `GET /api/feeder?budget_pct=60`, `POST /api/sim/start`, `GET /api/sim/state`, `POST /api/sim/step?n=`, `POST /api/sim/fault`, `GET /api/compare`, `GET /api/capsweep`, `GET /api/household/{id}`, `GET /api/economics`, `GET /api/meta`.
 
 Fail-safe: `POST /api/sim/fault {"active": true}` takes the controller down. The basic circuits are never switched by it. Flexible loads run unmanaged and the battery follows a local greedy rule. Because the DISCOM limit is then not managed, basic-load dark minutes appear in the evening. This is the honest cost of a controller failure; the claim is that lights do not go off because of the controller.
 
 ## Reproduced numbers
+
+### Whole feeder (synthetic, 20 transformers, 3,100 homes, 14 test evenings)
+
+At a feeder budget of 60% of the typical evening peak: rotating transformer cuts leave every home dark about 75 minutes per evening. Meter limits split per transformer: about 13 minutes. FeederFlex, sharing across the feeder: 10 to 14 minutes, the poorer area 15 instead of 20, and no transformer above its rating. The cost is 2 to 3 meter trips per home per evening. The noon warning caught 124 of 187 overloads (66%) on unseen days across six feeders, with 65 false alarms; "yesterday was over" caught 34 with 265 false alarms. Details and limits: `docs/RESULTS.md`, Update 3, and `docs/feeder_results.txt`.
+
+### One transformer with a co-op battery
 
 Full tables, commands and limits are in `docs/RESULTS.md`. Short version, 7 days, simulated solar, minutes dark per evening (T1 / T4):
 
@@ -71,6 +83,8 @@ The evening-limit sweep (14, 20, 25, 30, 40, 50 kW) is in `docs/RESULTS.md`.
 | Battery, LP, MPC | real code; solve time about 50 to 80 ms per step on this machine |
 
 ## Honest limits
+
+- Whole feeder: all homes, loads, weather and transformer ratings are synthetic. The heat effect was built into the data and the forecast assumes one, so the warning needs real meter data to validate. No MERC order approving load limits on homes was found; FeederFlex needs one (a pilot under the DISCOM's demand-side management or a regulatory sandbox is the route to ask for).
 
 - Forecast is exact by default. Set `forecast_noise` (Operator view: Forecast error) to add a load bias, per-step error and a solar bias; the controller then corrects its plan in real time. The grey band on the DISCOM chart is an assumed plus or minus 8%, for display only.
 - Voltage and phase balance: `cd backend && ../.venv/bin/python scripts/lv_check.py` runs a 3-phase power flow on an assumed LV network (needs `pip install -r requirements-lv.txt`).

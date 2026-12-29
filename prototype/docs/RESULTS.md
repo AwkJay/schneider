@@ -394,3 +394,64 @@ What it says: an unmanaged hub on one phase at the end of a 400 m feeder takes t
 ### Still not modelled
 
 Deferred pumps, geysers and ACs are counted as not served, not moved (only EV and swap-rack energy moves). The evening limit is known in advance. No export of solar. Per-home meter trips are not simulated: the cap is applied to each group of homes as a smooth limit.
+
+
+## Update 3, 29 Dec 2026: the whole feeder (fair sharing across 20 transformers, and a noon overload warning)
+
+New code: `backend/feederflex/feeder.py`, `forecast.py`, `scripts/results_feeder.py`, `tests/test_feeder.py`, API `GET /api/feeder`, and the first tab in the app ("Whole feeder (DISCOM)"). Full tables: `docs/feeder_results.txt` (`cd backend && PYTHONPATH=. ../.venv/bin/python scripts/results_feeder.py`, about 25 s).
+
+**Set-up (all synthetic).** One 11 kV feeder with 20 transformers and 3,100 homes, one third each in poorer, mixed and richer areas. Each home is simulated on its own: the four tiers' load profiles from `scenario.py`, a lognormal home size (sigma 0.5), lognormal 15-minute noise (sigma 0.3) and a heat effect above 33 °C that is larger for richer homes (assumed). 28 hot-season days: 14 to fit the forecast, 14 test evenings (18:00 to 23:00) that are scored. Transformer rating = its typical evening peak on the training days times 1.0 to 1.2, so some transformers run near their limit, as many Indian ones do.
+
+**Policies, on the same evenings and the same feeder budget.**
+- `rotate`: today's practice. Whole transformers are switched off in turn, in blocks of 1 hour (or 2), chosen from the noon forecast so the rest fits the budget.
+- `per_dt`: smart-meter limits on every home, with the feeder budget split between transformers in proportion to forecast load.
+- `feeder` (FeederFlex): smart-meter limits, with the feeder budget going to every home's basic load first, then flexible load in proportion, and no transformer above its rating (less the forecast error margin).
+
+Limits are imperfect on purpose. Each home's limit is set from the noon forecast, never below its own 90th-percentile basic draw of the last week (in a real roll-out: a fixed lifeline allowance). A home that goes over its limit trips and is dark for 5 minutes (or 15); afterwards 8 in 10 homes (or 5 in 10) keep under the limit for the rest of the evening, the others trip again.
+
+### Rotating cuts against meter limits (feeder budget 60% of the typical peak, seed 7)
+
+| per home per evening | rotate | per_dt | FeederFlex |
+|---|---|---|---|
+| minutes fully dark, T1 / T4 | 75 / 75 | 13 / 13 | 10 / 14 |
+| basic load lost (minutes), T1 / T4 | 88 / 88 | 30 / 23 | 25 / 24 |
+| dark minutes, poorer / richer area | 75 / 75 | 20 / 7 | 15 / 10 |
+| meter trips per home, T1 / T4 | 0 / 0 | 2.6 / 2.7 | 2.0 / 2.8 |
+| transformer-minutes above rating | 29 | 0 | 0 |
+
+What it says, and what it does not:
+- Most of the gain comes from using meter limits instead of switching whole transformers off. `per_dt` already gets most of it, so it is shown as its own line and not credited to the feeder-wide layer.
+- The feeder-wide layer adds two things. It narrows the gap between areas (poorer area 20 to 15 minutes at 60%, 44 to 33 at 45%), because poorer transformers have less room above basic load when the budget is split by transformer. And it keeps every transformer under its rating.
+- Rotating cuts share darkness exactly equally, but every home loses basic load too. Meter limits do not share it equally: richer homes trip more (T4 2.8 trips per evening) but lose about as much basic load.
+- The cost is meter trips, about 2 to 3 per home per evening at 60%, and 6 to 7 at 45%. Whether homes accept this more than one long cut is not known.
+
+| case (budget 60% unless shown) | rotate dark, T1 | FeederFlex dark, T1 / T4 | FeederFlex poorer / richer area |
+|---|---|---|---|
+| budget 80% | 23 | 0.4 / 6.1 | 2.0 / 2.5 |
+| budget 45% | 119 | 31 / 32 | 33 / 31 |
+| half of homes ignore limits after a trip | 75 | 11 / 17 | 17 / 12 |
+| 15-minute reconnect after a trip | 75 | 30 / 42 | 44 / 30 |
+| 2-hour cut blocks for rotate | 86 | 10 / 14 | 15 / 10 |
+| seeds 8, 9, 10 | 79, 82, 79 | 11-15 / 14-16 | 16-18 / 10-14 |
+
+With a 15-minute reconnect, a trip costs as much as a short cut, and FeederFlex's advantage shrinks to about 2 to 1. Reconnect delay is a meter setting the DISCOM controls, so it should be short.
+
+**No shortage, only overloads (budget not limited).** With no control, the 20 transformers spend 57 transformer-minutes per evening above rating. With FeederFlex limiting homes only on transformers the noon forecast warns about, that falls to 17, and homes lose 0.0 to 0.2 minutes. The rest are overloads the forecast did not see.
+
+### Noon overload warning, scored on the 14 test days only
+
+The forecast for each home and 15-minute step is the mean of the same step over the last 7 days, times a weather factor (1 + beta x heat today) / (1 + beta x mean heat of the last 7 days), where heat is degrees above 33 °C. Beta is fitted once on the training days. A transformer is warned if its forecast evening peak is above (1 - e) x rating, with e the median forecast error on training days (about 3%).
+
+| six feeders, 1,680 transformer-evenings, 187 overloads | caught | false alarms | missed | right when it warns |
+|---|---|---|---|---|
+| FeederFlex: meters + weather forecast | 124 (66%) | 65 | 63 | 66% |
+| Yesterday was over its rating | 34 (18%) | 265 | 153 | 11% |
+| Meters only, no weather | 38 (20%) | 94 | 149 | 29% |
+
+The warning comes at 12:00 for 18:00 to 23:00, 6 hours ahead. A meter on the transformer itself would catch every overload, but only as it happens, and about 97% of Indian transformers have no communicating meter (Prayas, EVIDENCE.md row 22). The overloads here are mild (median 2 to 7% above rating). Results vary a lot by feeder: on one seed it caught 5 of 17. A wider weather error (plus or minus 2.5 °C) gave more false alarms (21 instead of 12), not fewer catches.
+
+Caution: the synthetic demand was built with a heat effect, and the forecast assumes one. The test shows the method works if heat drives evening overloads, which is plausible for summer but not proven. It needs real 15-minute meter data and transformer ratings to validate.
+
+### Still not modelled at feeder level
+
+Cold-load pickup when a transformer comes back after a rotating cut (it would make rotate worse). Phase imbalance inside each transformer (see the LV check for one transformer). Meter communication failures: a meter that does not receive its limit is assumed to stay without a limit. Theft and unmetered load. The feeder budget is known at noon. Cost of the limit messages and of the analytics. MERC approval for limiting homes' load (none found, EVIDENCE.md row 16).

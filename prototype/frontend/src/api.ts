@@ -16,6 +16,7 @@ export const api = {
   household: (id: number) => fetch(`/api/household/${id}`).then(j),
   compare: (q: string) => fetch(`/api/compare?${q}`).then(j),
   capsweep: (q: string) => fetch(`/api/capsweep?${q}`).then(j),
+  feeder: (q: string) => fetch(`/api/feeder?${q}`).then(j),
 }
 
 export const TIERS = ['T1 poorest', 'T2 low', 'T3 middle', 'T4 upper']

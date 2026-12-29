@@ -1,0 +1,64 @@
+# FeederFlex feeder layer (synthetic): 20 transformers, 3100 homes, 14 training days + 14 test evenings (18:00-23:00)
+columns: basic load not served (minutes of a home's basic load per evening) by tier | minutes fully dark per evening by tier | dark minutes by area | meter trips per home per evening (T1, T4) | transformer-minutes above rating per evening (all 20 DTs) | kWh per evening above the feeder budget
+
+## Shortage depth (feeder budget as share of the typical feeder evening peak)
+case / policy                    T1     T2     T3     T4 |     T1     T2     T3     T4 | poorer mixed  richer | trips T1 T4 | DT-ovl  over
+budget 80% rotate              30.1   30.3   30.5   30.7 |   23.3   23.3   23.4   23.4 |   23.3   23.3   23.6 |  0.00  0.00 |   42.9    2.7
+budget 80% per_dt               2.6    5.6    5.1    6.6 |    0.6    2.0    3.3    5.9 |    2.8    2.1    2.2 |  0.12  1.19 |    0.0    3.0
+budget 80% feeder               1.9    4.8    4.8    6.9 |    0.4    1.6    3.2    6.1 |    2.0    2.1    2.5 |  0.08  1.22 |    0.0    3.1
+budget 60% rotate              87.5   87.7   87.8   87.9 |   74.7   74.8   74.8   74.9 |   74.7   74.7   75.0 |  0.00  0.00 |   28.9    4.1
+budget 60% per_dt              29.7   29.3   24.8   23.2 |   12.7   14.0   13.3   13.3 |   20.1   10.8    7.4 |  2.55  2.66 |    0.0    1.0
+budget 60% feeder              24.5   25.9   23.9   24.2 |   10.1   12.4   13.1   13.9 |   14.7   10.9    9.8 |  2.03  2.77 |    0.0    1.0
+budget 45% rotate             134.5  134.6  134.7  135.3 |  118.7  118.7  118.7  118.7 |  118.8  118.8  118.6 |  0.00  0.00 |   24.6    2.5
+budget 45% per_dt              74.8   70.3   61.5   53.6 |   35.3   34.7   31.7   28.6 |   43.8   31.1   22.3 |  7.06  5.72 |    0.0    0.0
+budget 45% feeder              66.0   65.2   62.8   61.5 |   30.9   31.9   32.3   32.2 |   33.0   31.4   30.6 |  6.19  6.43 |    0.0    0.0
+
+## Imperfect caps and longer cuts, budget 60%
+case / policy                    T1     T2     T3     T4 |     T1     T2     T3     T4 | poorer mixed  richer | trips T1 T4 | DT-ovl  over
+half of homes comply rotate    87.5   87.7   87.8   87.9 |   74.7   74.8   74.8   74.9 |   74.7   74.7   75.0 |  0.00  0.00 |   28.9    4.1
+half of homes comply per_dt    30.8   30.8   25.9   24.1 |   13.7   15.8   15.9   16.5 |   22.1   12.7    9.2 |  2.74  3.30 |    0.0    1.0
+half of homes comply feeder    25.8   27.5   25.1   25.2 |   11.2   14.4   15.9   17.0 |   16.8   12.9   12.0 |  2.23  3.41 |    0.0    1.0
+15 min reconnect rotate        87.5   87.7   87.8   87.9 |   74.7   74.8   74.8   74.9 |   74.7   74.7   75.0 |  0.00  0.00 |   28.9    4.1
+15 min reconnect per_dt        69.7   75.0   71.8   69.4 |   38.2   41.9   39.9   39.9 |   60.4   32.4   22.2 |  2.55  2.66 |    0.0    1.0
+15 min reconnect feeder        60.3   69.2   70.4   71.3 |   30.4   37.1   39.3   41.6 |   44.2   32.8   29.5 |  2.03  2.77 |    0.0    1.0
+homes more unequal rotate      87.9   88.1   88.1   88.3 |   75.1   75.0   75.0   74.9 |   75.3   74.7   75.0 |  0.00  0.00 |   32.1    3.6
+homes more unequal per_dt      31.1   30.0   25.6   23.5 |   12.8   13.5   12.4   12.1 |   19.9   10.4    6.4 |  2.56  2.43 |    0.0    1.0
+homes more unequal feeder      25.9   26.4   24.4   24.3 |   10.0   11.7   12.2   12.8 |   14.3   10.4    9.0 |  2.01  2.56 |    0.0    1.0
+noisier load rotate            87.8   88.1   88.2   88.3 |   75.1   75.0   75.0   74.9 |   75.3   74.7   75.0 |  0.00  0.00 |   25.7    4.2
+noisier load per_dt            45.5   44.5   39.9   37.0 |   14.4   15.2   14.9   14.8 |   19.8   13.9    9.6 |  2.88  2.95 |    0.0    0.1
+noisier load feeder            42.3   42.1   40.1   38.7 |   13.3   14.6   15.2   15.6 |   16.1   14.0   12.8 |  2.66  3.12 |    0.0    0.2
+2-hour cut blocks rotate       93.8   94.5   94.9   95.7 |   86.4   86.5   86.6   86.7 |   85.7   87.6   86.4 |  0.00  0.00 |   24.6    3.8
+2-hour cut blocks per_dt       29.7   29.3   24.8   23.2 |   12.7   14.0   13.3   13.3 |   20.1   10.8    7.4 |  2.55  2.66 |    0.0    1.0
+2-hour cut blocks feeder       24.5   25.9   23.9   24.2 |   10.1   12.4   13.1   13.9 |   14.7   10.9    9.8 |  2.03  2.77 |    0.0    1.0
+
+## Other random feeders, budget 60%
+case / policy                    T1     T2     T3     T4 |     T1     T2     T3     T4 | poorer mixed  richer | trips T1 T4 | DT-ovl  over
+seed 8 rotate                  91.5   91.8   92.1   92.4 |   79.0   79.0   79.1   79.1 |   79.0   79.0   79.3 |  0.00  0.00 |   45.0    5.4
+seed 8 per_dt                  32.9   32.1   25.6   23.6 |   14.4   15.5   14.0   13.8 |   21.8   12.4    7.6 |  2.88  2.76 |    0.0    2.8
+seed 8 feeder                  27.4   28.1   24.8   24.1 |   11.9   13.7   13.8   14.3 |   16.2   12.3   10.4 |  2.37  2.85 |    0.0    2.9
+seed 9 rotate                  95.7   96.4   96.9   97.8 |   81.9   81.9   81.8   81.7 |   82.0   82.0   81.4 |  0.00  0.00 |  113.6    3.0
+seed 9 per_dt                  37.8   36.9   30.2   28.3 |   16.8   17.5   16.0   15.5 |   24.5   14.2    9.3 |  3.37  3.11 |    0.0    1.0
+seed 9 feeder                  32.8   32.7   29.6   29.3 |   14.7   16.1   16.1   16.4 |   18.1   15.0   13.5 |  2.95  3.27 |    0.0    1.1
+seed 10 rotate                 91.8   91.7   91.8   91.4 |   78.7   78.7   78.6   78.5 |   79.0   78.4   78.6 |  0.00  0.00 |   13.9    1.5
+seed 10 per_dt                 31.7   31.5   26.1   24.1 |   13.6   15.1   14.3   13.8 |   21.9   11.6    7.5 |  2.73  2.76 |    0.0    1.4
+seed 10 feeder                 26.3   27.6   25.2   24.7 |   11.2   13.5   14.0   14.3 |   16.2   11.7   10.3 |  2.23  2.86 |    0.0    1.5
+
+## No shortage: only transformer overloads (warning feeds the caps)
+case / policy                    T1     T2     T3     T4 |     T1     T2     T3     T4 | poorer mixed  richer | trips T1 T4 | DT-ovl  over
+no budget none                  0.0    0.0    0.0    0.0 |    0.0    0.0    0.0    0.0 |    0.0    0.0    0.0 |  0.00  0.00 |   56.8    0.0
+no budget feeder                0.0    0.0    0.0    0.1 |    0.0    0.0    0.0    0.2 |    0.0    0.0    0.1 |  0.00  0.04 |   17.1    0.0
+
+## Overload warning at 12:00 for 18:00-23:00, scored on the 14 test days only
+feeder seed 7            overloads  25/280 | FeederFlex caught 20 false 12 missed  5 | yesterday-rule caught  3 false 19 | no-weather caught  2 false  5 | median peak error 3.2% | median overload 3.7% above rating
+feeder seed 8            overloads  38/280 | FeederFlex caught 16 false 12 missed 22 | yesterday-rule caught  8 false 53 | no-weather caught 14 false 21 | median peak error 4.2% | median overload 3.5% above rating
+feeder seed 9            overloads  60/280 | FeederFlex caught 56 false 11 missed  4 | yesterday-rule caught  5 false 75 | no-weather caught 11 false 22 | median peak error 3.0% | median overload 6.5% above rating
+feeder seed 10           overloads  17/280 | FeederFlex caught  5 false  6 missed 12 | yesterday-rule caught  2 false 30 | no-weather caught  0 false  2 | median peak error 3.0% | median overload 3.6% above rating
+feeder seed 11           overloads  26/280 | FeederFlex caught 16 false 15 missed 10 | yesterday-rule caught 10 false 53 | no-weather caught  6 false 36 | median peak error 5.2% | median overload 3.5% above rating
+feeder seed 12           overloads  21/280 | FeederFlex caught 11 false  9 missed 10 | yesterday-rule caught  6 false 35 | no-weather caught  5 false  8 | median peak error 3.3% | median overload 1.6% above rating
+seed 7, weather forecast +-2.5C overloads  25/280 | FeederFlex caught 22 false 21 missed  3 | yesterday-rule caught  4 false 27 | no-weather caught  2 false 11 | median peak error 3.6% | median overload 3.7% above rating
+
+Six feeders together: 187 overloaded transformer-evenings out of 1680
+  FeederFlex warning   caught 124 (66%), false alarms  65, missed  63, right when it warns 66%
+  yesterday-rule       caught  34 (18%), false alarms 265, missed 153, right when it warns 11%
+  no-weather rule      caught  38 (20%), false alarms  94, missed 149, right when it warns 29%
+  A transformer meter alarm in real time catches every overload but with 0 hours of warning; this warning comes at 12:00, 6 hours before the evening peak.

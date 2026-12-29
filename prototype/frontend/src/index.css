@@ -62,3 +62,10 @@ td.r, th.r { text-align: right; }
 button.btn.chip { padding: 4px 10px; font-size: 13px; border-color: var(--line); }
 button.btn.chip.on { background: var(--ink); color: #fff; border-color: var(--ink); }
 .phone .nt.nt-bad { border-left-color: var(--red); }
+.tiles { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; }
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(5, 1fr); } }
+.tile { border: 1px solid var(--line); border-left: 4px solid var(--green); border-radius: 4px; padding: 6px 8px; display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.tile span { font-size: 18px; font-weight: 600; }
+.tile small { color: var(--grey); font-size: 11px; }
+.tile.tw { border-left-color: var(--red); background: #fdf3f2; }
+.tile.tw span { color: var(--red); }
