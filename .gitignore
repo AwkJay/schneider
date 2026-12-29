@@ -13,3 +13,6 @@ prototype/frontend/dist/
 # Large archive and OS artifacts
 schneider_hackathon.zip
 .DS_Store
+
+# downloaded meter data (about 1.1 GB)
+prototype/backend/scripts/realdata/realdata_files/

@@ -145,7 +145,7 @@ def evaluate_warning(f, fc: dict) -> dict:
     yw = met[:, test - 1] * np.array([_factor(f, d, fc["beta"]) for d in test])[None, :]
     actual = act[:, test] > ratings[:, None]
     model = fcp[:, test] > thr
-    yesterday = met[:, test - 1] > ratings[:, None]
+    yesterday = met[:, test - 1] > thr                    # same bar as the model: (1 - e) x rating
     no_weather = nowx > thr
     yest_weather = yw > thr
     err = np.abs(fcp[:, test] - act[:, test]) / act[:, test]

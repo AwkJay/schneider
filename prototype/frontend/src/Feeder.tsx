@@ -11,7 +11,7 @@ const FPOL_SHORT: Record<string, string> = {
 }
 const AREAS = ['poorer area', 'mixed area', 'richer area']
 
-type Opt = { budget: number; response: number; reconnect: number; cut: number; lifeline: number; coverage: number; solar: number; june: number; shift: number; enrol: number }
+type Opt = { budget: number; response: number; reconnect: number; cut: number; lifeline: number; coverage: number; solar: number; june: number; shift: number; enrol: number; older: number }
 
 function Chips({ label, value, opts, on }: { label: string; value: number; opts: [number, string][]; on: (v: number) => void }) {
   return (
@@ -32,16 +32,16 @@ function avg(o: Any, k: string): number {
 }
 
 export default function Feeder() {
-  const [o, setO] = useState<Opt>({ budget: 0, response: 0.8, reconnect: 2, cut: 60, lifeline: 300, coverage: 100, solar: 100, june: 0, shift: 0, enrol: 100 })
+  const [o, setO] = useState<Opt>({ budget: 0, response: 0.8, reconnect: 2, cut: 60, lifeline: 300, coverage: 100, solar: 100, june: 0, shift: 0, enrol: 100, older: 0 })
   const [got, setGot] = useState<{ q: string; r?: Any; err?: string } | null>(null)
   const [last, setLast] = useState<Any>(null)
   const [two, setTwo] = useState<{ hot?: Any; short?: Any }>({})
   useEffect(() => {
     // headline for both evenings with default settings, shown above the controls
     api.feeder('budget_pct=0').then((x) => setTwo((t) => ({ ...t, hot: x }))).catch(() => {})
-    api.feeder('budget_pct=60').then((x) => setTwo((t) => ({ ...t, short: x }))).catch(() => {})
+    api.feeder('budget_pct=80').then((x) => setTwo((t) => ({ ...t, short: x }))).catch(() => {})
   }, [])
-  const q = new URLSearchParams({ budget_pct: String(o.budget), response: String(o.response), reconnect_min: String(o.reconnect), cut_minutes: String(o.cut), lifeline_w: String(o.lifeline), coverage_pct: String(o.coverage), solar_pct: String(o.solar), solar_month: o.june ? 'jun' : 'apr', shift_pct: String(o.shift), enrol_pct: String(o.enrol) }).toString()
+  const q = new URLSearchParams({ budget_pct: String(o.budget), response: String(o.response), reconnect_min: String(o.reconnect), cut_minutes: String(o.cut), lifeline_w: String(o.lifeline), coverage_pct: String(o.coverage), solar_pct: String(o.solar), solar_month: o.june ? 'jun' : 'apr', shift_pct: String(o.shift), enrol_pct: String(o.enrol), ratings: o.older ? 'older' : 'typical' }).toString()
   useEffect(() => {
     let live = true
     api.feeder(q).then((x) => { if (live) { setGot({ q, r: x }); setLast(x) } }).catch((e) => { if (live) setGot({ q, err: String(e) }) })
@@ -97,7 +97,7 @@ export default function Feeder() {
         <div className="note" style={{ marginTop: 4 }}>
           At 12:00 FeederFlex forecasts each transformer's evening peak from home smart-meter readings and the weather,
           and warns which will overload. Tonight it sets a limit on homes' meters instead of switching whole
-          transformers off: every limit includes the same 300 W lifeline (lights, fans, phone charging) and heavy
+          transformers off: every limit includes the same {shown.lifeline_kw ? Math.round(shown.lifeline_kw * 1000) : 300} W lifeline (lights, fans, phone charging) and heavy
           appliances wait. All {r?.homes ? r.homes.toLocaleString('en-IN') : ''} homes, their loads and the weather are simulated.
         </div>
         {(two.hot || two.short) && (
@@ -106,7 +106,7 @@ export default function Feeder() {
               sub="per evening, 20 transformers added up; no control, then FeederFlex" cls="ok" />}
             {two.hot && <Kpi label="Hot evening: noon warning on unseen days" value={`${two.hot.warning.model.caught} of ${two.hot.warning.overloads}`}
               sub={`overloads caught; yesterday's peak caught ${two.hot.warning.yesterday.caught}`} />}
-            {two.short && <Kpi label="Short evening (stress test, 6 for 10): dark per home" value={`${fmt(avg(two.short.policies.rotate, 'total_dark_min'))} → ${fmt(avg(two.short.policies.feeder, 'total_dark_min'), 1)} min`}
+            {two.short && <Kpi label="Short evening (8 units for 10 needed): dark per home" value={`${fmt(avg(two.short.policies.rotate, 'total_dark_min'))} → ${fmt(avg(two.short.policies.feeder, 'total_dark_min'), 1)} min`}
               sub="rotating cuts, then FeederFlex" cls="ok" />}
             {two.short && <Kpi label="Short evening: medical-device homes" value={`${fmt(two.short.policies.rotate.exempt_homes_dark_min)} → ${fmt(two.short.policies.feeder.exempt_homes_dark_min)} min`}
               sub="dark per evening; their meters are never limited" cls="ok" />}
@@ -129,7 +129,7 @@ export default function Feeder() {
               <Kpi label="Home-hours of darkness avoided" value={fmt((avg(base, 'total_dark_min') - avg(ff, 'total_dark_min')) * r.homes / 60)}
                 sub="on this feeder, per short evening" />
               <Kpi label="The cost: meter trips per home" value={fmt(avg(ff, 'trips_per_evening'), 1)}
-                sub={`per evening, 2 min each; ${fmt(ff.homes_dark_over_30_min_pct, 1)}% of homes dark over 30 min`} cls={avg(ff, 'trips_per_evening') > 3 ? 'warn' : ''} />
+                sub={`per evening, ${fmt(shown.reconnect_min ?? 2)} min each; ${fmt(ff.homes_dark_over_30_min_pct, 1)}% of homes dark over 30 min`} cls={avg(ff, 'trips_per_evening') > 3 ? 'warn' : ''} />
             </> : <>
               <Kpi label="Minutes transformers are over rating: no control, then FeederFlex" value={`${fmt(base.dt_overload_min)} → ${fmt(ff.dt_overload_min)} min`}
                 sub={`per evening, all ${r.transformers.length} transformers added up`} cls="ok" />
@@ -156,6 +156,8 @@ export default function Feeder() {
               opts={[[0, 'April, sunny'], [1, 'June, cloudy']]} on={(v) => setO({ ...o, june: v })} />
             <Chips label="Homes that move heavy use to the afternoon" value={o.shift}
               opts={[[0, 'None'], [20, '20% of it']]} on={(v) => setO({ ...o, shift: v })} />
+            <Chips label="Transformers" value={o.older}
+              opts={[[0, 'Typical (rated 1.0-1.2x their peak)'], [1, 'Older, heavily loaded (0.85-1.0x)']]} on={(v) => setO({ ...o, older: v })} />
             {!shortage && <Chips label="Homes signed up to the opt-in contract (hot evening)" value={o.enrol}
               opts={[[100, 'All'], [50, 'Half'], [25, '1 in 4']]} on={(v) => setO({ ...o, enrol: v })} />}
             {shortage && <Chips label="Rotating cut length" value={o.cut}
@@ -185,7 +187,7 @@ export default function Feeder() {
           </div>
           <div className="card">
             <h2>Noon warning on the hottest test evening, day {w.last_day.day} (forecast {w.last_day.temp_fc_c} °C, actual {w.last_day.temp_c} °C)</h2>
-            <div className="note">Each box is one transformer: forecast evening peak as % of its rating. Boxes marked Warning get limits tonight. "Went over" marks the ones that did (actual peak in the tooltip).</div>
+            <div className="note">Each box is one transformer: forecast evening peak as % of its rating. It warns above {fmt(100 - w.warn_margin_pct, 1)}% (the forecast's usual error below the rating), and warned boxes get limits tonight. "Went over" marks the ones that did (actual peak in the tooltip).</div>
             <div className="tiles" style={{ marginTop: 8 }}>
               {tiles.map((t) => {
                 const pct = (t.forecast_peak_kw / t.rating_kw) * 100
@@ -215,7 +217,7 @@ export default function Feeder() {
               {w.transformer_evenings} transformer-evenings, median overload {fmt(w.overload_size_pct_median, 1)}% above rating,
               median forecast error {fmt(w.peak_error_pct_median, 1)}%. Warning comes 6 hours ahead; a meter on the
               transformer itself would see every overload but only as it happens. Across six simulated feeders it caught
-              102 of 162 overloads with 131 false alarms; yesterday's peak caught 30 (docs/feeder_results.txt). A false
+              102 of 162 overloads with 131 false alarms; yesterday's peak times the weather caught 88 with 182 false alarms (docs/feeder_results.txt). A false
               alarm costs little: limits on a warned transformer rarely bind.
             </div>
           </div>

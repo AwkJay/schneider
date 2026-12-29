@@ -82,6 +82,8 @@ class FeederParams:
     solar_start: str = "2020-04-15"     # PVGIS hourly output for Nashik 2020 from this date (real weather)
     intraday: bool = True               # re-scale the solar forecast every hour from the last hour
     peak_ratio: float = 1.0             # highest draw inside 15 min / 15-min mean, seen by the limiter (1 = mean only)
+    weather_persist: float = 0.0        # 0: each day's heat drawn on its own; e.g. 0.7: hot spells last days
+    rebound_hours: float = 2.0          # deferred load comes back over this long after 23:00 (front-loaded)
     release_margin: float = 0.2         # staged release: extra share added to the forecast load before giving room
     release: str = "staged"             # after 23:00: "staged" (returning load held under DT ratings) or "instant"
     return_frac: float = 0.6            # share of deferred flexible energy that comes back after release
@@ -147,7 +149,11 @@ def build_feeder(p: FeederParams) -> Feeder:
     rng = np.random.default_rng(p.seed)
     days = p.days + 1                     # one extra day so the last evening's release can run past midnight
     # weather: hot season with some heat-wave days
-    temp = 34.0 + 2.0 * rng.normal(size=days)
+    z = rng.normal(size=days)
+    if p.weather_persist > 0:             # heat that carries over from day to day (AR(1)), same spread
+        for d in range(1, days):
+            z[d] = p.weather_persist * z[d - 1] + np.sqrt(1 - p.weather_persist ** 2) * z[d]
+    temp = 34.0 + 2.0 * z
     heat = rng.random(days) < 0.25
     temp[heat] += rng.uniform(3, 6, heat.sum())
     temp_fc = temp + rng.normal(0, p.temp_fc_error, days)
@@ -396,7 +402,9 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
                                      need + (budget - tot) * rest / np.maximum(rest.sum(axis=0, keepdims=True), 1e-9),
                                      need * budget / np.maximum(tot, 1e-9))
                 if policy == "feeder":
-                    s = np.minimum(s, ratings[:, None] * (1 - fc["train_error"]))
+                    # the same test as the noon warning: the forecast times its peak factor must stay
+                    # under (1 - e) x rating, so the warned transformers are the ones that get limits
+                    s = np.minimum(s, ratings[:, None] * (1 - fc["train_error"]) / fc["peak_factor"])
                 for i, dt in enumerate(f.dts):
                     lim = dt.limitable
                     c = caps_for_budget(fc["home_step"][i][kk][:, lim], floors[i][lim], s[i] - Uns[i])
@@ -451,12 +459,14 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
         # raised only as far as the transformer's forecast load leaves room under its rating;
         # returning load waits its turn. The actual load can still go over if the forecast is low.
         staged = policy == "feeder" and p.release == "staged"
-        rb_w = np.array([0.4, 0.3, 0.2, 0.1])
-        want = np.zeros((n, R_ + 4))                     # kW of returning load wanted per DT and step
+        nq = max(1, int(round(p.rebound_hours * 4)))
+        rb_w = np.arange(nq, 0, -1, dtype=float)
+        rb_w /= rb_w.sum()                               # returning energy, front-loaded over rebound_hours
+        want = np.zeros((n, R_ + nq))                    # kW of returning load wanted per DT and step
         for i in range(n):
             e = p.return_frac * float(defer_home[i].sum())
             rebound_tot += e
-            for q in range(4):
+            for q in range(nq):
                 want[i, q] += e * rb_w[q] / DT
         carry = np.zeros(n)
         for r in range(R_):
@@ -468,7 +478,8 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
                 if staged:
                     # the controller does not see the live load: it uses the noon forecast of this
                     # transformer at this step (as for the evening limits), so it can still be wrong
-                    room = max(ratings[i] * (1 - fc["train_error"]) - fc["dt_step"][i, t] * (1 + p.release_margin), 0.0)
+                    room = max(ratings[i] * (1 - fc["train_error"])
+                               - fc["peak_factor"] * fc["dt_step"][i, t] * (1 + p.release_margin), 0.0)
                     got = min(q, room)
                 else:
                     got = q

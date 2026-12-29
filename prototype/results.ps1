@@ -4,6 +4,8 @@ $ErrorActionPreference = "Stop"
 Set-Location -LiteralPath (Join-Path $PSScriptRoot "backend")
 $env:PYTHONPATH = "."
 $env:PYTHONUTF8 = "1"
+$env:PYTHONIOENCODING = "utf-8"
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)   # read Python's output as UTF-8
 $out = & ..\.venv\Scripts\python.exe scripts\results_feeder.py
 if ($LASTEXITCODE -ne 0) { throw "results_feeder.py failed" }
 $text = ($out -join "`n") + "`n"

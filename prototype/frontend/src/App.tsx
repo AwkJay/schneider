@@ -36,7 +36,7 @@ export default function App() {
         {tab === 'feeder' && <Feeder />}
         {tab === 'discom' && <Discom sim={sim} />}
         {tab === 'operator' && <Operator sim={sim} />}
-        {tab === 'household' && st && <Household step={st.step} fault={st.fault} />}
+        {tab === 'household' && <Household step={st?.step ?? 0} fault={st?.fault ?? false} />}
         {tab === 'compare' && st && <Compare sim={sim} />}
         {(tab === 'discom') && st && (
           <div className="row" style={{ marginTop: 12 }}>

@@ -52,7 +52,7 @@ def block(title, cases):
 def warn_line(label, w):
     m, y, yw, n = w["model"], w["yesterday"], w["yesterday_weather"], w["no_weather"]
     return (f"{label:30s} overloads {w['overloads']:3d}/{w['transformer_evenings']} | FeederFlex {m['caught']:2d} caught"
-            f" {m['false_alarms']:3d} false | yesterday>rating {y['caught']:2d}/{y['false_alarms']:3d} | yesterday x weather"
+            f" {m['false_alarms']:3d} false | yesterday>bar {y['caught']:2d}/{y['false_alarms']:3d} | yesterday x weather"
             f" {yw['caught']:2d}/{yw['false_alarms']:3d} | meters no weather {n['caught']:2d}/{n['false_alarms']:3d} |"
             f" peak error {w['peak_error_pct_median']:.1f}% | overload median {w['overload_size_pct_median']:.1f}%,"
             f" max {w['peak_load_pct_max'] - 100:.0f}% above rating")
@@ -93,7 +93,7 @@ if __name__ == "__main__":
     print("\nDefaults: equal 300 W lifeline for every home, two limits per evening (15:00-18:00 and 18:00-23:00),"
           " 8 in 10 tripped homes then keep under their limit until their limit drops, 2 min automatic reconnect, otherwise three tries and a 30 min lockout; 1% of homes on a"
           " medical-device register are never limited; after 23:00 FeederFlex raises limits in steps from the noon"
-          " forecast (plus a 20% margin) so transformers stay under rating, and 60% of deferred flexible energy comes back; during a shortage the"
+          " forecast (plus a 20% margin) so transformers stay under rating, and 60% of deferred flexible energy comes back over 2 hours; during a shortage the"
           " forecast uses the last week before the shortage; load the home meters miss is corrected with one ratio from"
           " the 11 kV feeder meter at the substation.")
     block("Shortage depth (power the feeder gets, as share of its typical evening peak)",
@@ -109,6 +109,8 @@ if __name__ == "__main__":
         ("staged release", {}),
         ("all limits lift at 23:00", dict(release="instant")),
         ("staged, all deferred load returns", dict(return_frac=1.0)),
+        ("all lift at 23:00, rebound in 1 h", dict(release="instant", rebound_hours=1.0)),
+        ("staged, rebound in 1 h", dict(rebound_hours=1.0)),
     ])
     block("How each home's allowance is set, budget 60%", [
         ("equal 300 W lifeline", {}),
@@ -187,11 +189,24 @@ if __name__ == "__main__":
                 for m in tot[k]:
                     tot[k][m] += w[k][m]
     print(f"\nSix feeders together: {n_over} overloaded transformer-evenings out of {n_ev}")
-    for k, name in (("model", "FeederFlex warning"), ("yesterday", "yesterday over rating"),
+    for k, name in (("model", "FeederFlex warning"), ("yesterday", "yesterday over the bar"),
                     ("yesterday_weather", "yesterday x weather"), ("no_weather", "meters, no weather")):
         c, fa, mi = tot[k]["caught"], tot[k]["false_alarms"], tot[k]["missed"]
         print(f"  {name:22s} caught {c:3d} ({c / max(n_over, 1):.0%}), false alarms {fa:3d}, missed {mi:3d},"
               f" right when it warns {c / max(c + fa, 1):.0%}")
+    tp = {k: dict(caught=0, false_alarms=0, missed=0) for k in keys}
+    n_p = 0
+    for sd in (7, 8, 9, 10, 11, 12):
+        w = F.compare(F.FeederParams(budget_frac=None, seed=sd, weather_persist=0.7), policies=("none",))["warning"]
+        n_p += w["overloads"]
+        for k in keys:
+            for m in tp[k]:
+                tp[k][m] += w[k][m]
+    print(f"  With hot spells that last days (weather persistence 0.7), six feeders, {n_p} overloads:")
+    for k, name in (("model", "FeederFlex warning"), ("yesterday", "yesterday over the bar"),
+                    ("yesterday_weather", "yesterday x weather"), ("no_weather", "meters, no weather")):
+        c, fa = tp[k]["caught"], tp[k]["false_alarms"]
+        print(f"    {name:22s} caught {c:3d} ({c / max(n_p, 1):.0%}), false alarms {fa:3d}")
     print("  A meter on the transformer itself sees every overload, but only as it happens; this warning comes at"
           " 12:00, 6 hours before the evening peak. The overloads here are mild; failures are not modelled.")
     print("\n## No shortage, six feeders: transformer-minutes above rating per evening, no control -> FeederFlex")

@@ -145,6 +145,10 @@ def per_meter(g, args):
     if cumulative:
         e = g["kwh"].diff()
         e[e < 0] = np.nan  # register reset / glitch
+        # a step across a gap holds the energy of the missed readings too; drop it, because
+        # the bin total is later scaled up for missing readings (otherwise it is counted twice)
+        gap = g["ts"].diff().dt.total_seconds().div(60) > 1.5 * step_min
+        e[gap.to_numpy()] = np.nan
         # first reading has no step
     else:
         e = g["kwh"].copy()

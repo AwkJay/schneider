@@ -44,7 +44,7 @@ def load(data_dir, eve):
         st = pd.read_csv(sup, parse_dates=["timestamp"])
         st["timestamp"] = pd.to_datetime(st["timestamp"], utc=True).dt.tz_convert("Asia/Kolkata").dt.tz_localize(None)
         homes = homes.merge(st, on=["timestamp", "home_id"], how="left")
-        homes.loc[homes["supply_frac"] < 0.9, "kw"] = np.nan
+        homes.loc[homes["supply_frac"] < 0.5, "kw"] = np.nan   # most of the 15 minutes without supply
         homes = homes.drop(columns="supply_frac")
     return homes, temp, city
 
@@ -62,9 +62,10 @@ def score(warn, actual):
 
 
 def run(data_dir, group=10, margin=1.1, train=14, test=7, months=(4, 5, 6), eve=(72, 92), seed=1,
-        min_cov=0.95, temp_sd=1.2):
+        min_cov=0.9, temp_sd=1.2):
     homes, temp, city = load(data_dir, eve)
-    out = dict(caught={}, windows=0, groups=0, evenings=0, overloads=0)
+    out = dict(caught={}, windows=0, groups=0, evenings=0, overloads=0,
+               dropped=dict(not_consecutive=0, short_series=0, too_few_complete_homes=0, no_temperature=0, evenings_with_gaps=0))
     tot = {k: dict(caught=0, false_alarms=0, missed=0) for k in ("model", "yesterday", "yesterday_weather", "no_weather")}
     e0, e1 = eve
     cities = [None] if city is None else sorted(city.dropna().unique())
@@ -84,18 +85,22 @@ def run(data_dir, group=10, margin=1.1, train=14, test=7, months=(4, 5, 6), eve=
             for start in range(0, len(days) - train - test + 1, test):
                 win = days[start:start + train + test]
                 if (win[-1] - win[0]).days != len(win) - 1:
+                    out["dropped"]["not_consecutive"] += 1
                     continue                                   # needs consecutive days
                 X = wide.loc[win[0]:win[-1] + pd.Timedelta(hours=23, minutes=45), g]
                 if len(X) != len(win) * STEPS:
+                    out["dropped"]["short_series"] += 1
                     continue
                 good = X.notna().mean() >= min_cov             # drop homes with gaps; keep the group if 8 in 10 remain
                 if good.sum() < 0.8 * len(g):
+                    out["dropped"]["too_few_complete_homes"] += 1
                     continue
                 X = X.loc[:, good]
                 ev_gap = X.isna().to_numpy().reshape(len(win), STEPS, -1)[:, e0:e1].any(axis=(1, 2))
                 X = X.fillna(X.mean()).to_numpy()              # (T, H)
                 T_ = np.array([tmax.get(d, np.nan) for d in win])
                 if np.isnan(T_).any():
+                    out["dropped"]["no_temperature"] += 1
                     continue
                 out["windows"] += 1
                 tot_load = X.sum(axis=1).reshape(len(win), STEPS)
@@ -121,6 +126,7 @@ def run(data_dir, group=10, margin=1.1, train=14, test=7, months=(4, 5, 6), eve=
                 te = np.arange(train, train + test)
                 fc = gk * P[te] * np.array([fac(d, b) for d in te])
                 keep_te = ~ev_gap[te]                          # do not score evenings with a supply cut or gap
+                out["dropped"]["evenings_with_gaps"] += int((~keep_te).sum())
                 te, fc = te[keep_te], fc[keep_te]
                 actual = peak[te] > rating
                 thr = (1 - err) * rating
@@ -135,7 +141,8 @@ def run(data_dir, group=10, margin=1.1, train=14, test=7, months=(4, 5, 6), eve=
                         tot[k][m] += s[m]
     out["caught"] = tot
     if out["windows"] == 0:
-        raise SystemExit("No usable 21-day windows found: check months, coverage and the temperature file.")
+        raise SystemExit("No usable 21-day windows found (" + json.dumps(out["dropped"]) +
+                         "): try --min-cov 0.8, check months and the temperature file.")
     out["assumptions"] = (f"transformers made of {group} real homes each, rating = median training evening peak"
                           f" x {margin}; noon temperature forecast error {temp_sd} C (sd); window {e0 // 4:02d}:00-{e1 // 4:02d}:00; months {list(months)}")
     return out
@@ -146,8 +153,9 @@ if __name__ == "__main__":
     ap.add_argument("--data", required=True)
     ap.add_argument("--group", type=int, default=10)
     ap.add_argument("--margin", type=float, default=1.1)
+    ap.add_argument("--min-cov", type=float, default=0.9, help="share of a window's steps a home must have")
     ap.add_argument("--temp-sd", type=float, default=1.2, help="noon forecast error of the day's maximum, C")
     ap.add_argument("--late", action="store_true", help="score 20:00-01:00 style late peaks as 20:00-24:00")
     a = ap.parse_args()
-    res = run(a.data, a.group, a.margin, eve=(80, 96) if a.late else (72, 92), temp_sd=a.temp_sd)
+    res = run(a.data, a.group, a.margin, eve=(80, 96) if a.late else (72, 92), temp_sd=a.temp_sd, min_cov=a.min_cov)
     print(json.dumps(res, indent=1))

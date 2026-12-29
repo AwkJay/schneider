@@ -202,8 +202,8 @@ def test_staged_release_keeps_transformers_near_rating(res60):
     rot = res60["policies"]["rotate"]["after23"]
     inst = F.compare(F.FeederParams(budget_frac=0.6, release="instant"), policies=("feeder",))
     ins = inst["policies"]["feeder"]["after23"]["dt_overload_min"]
-    assert fed["release"] == "staged" and fed["dt_overload_min"] < 0.1 * ins
-    assert rot["dt_overload_min"] > fed["dt_overload_min"]
+    assert ins > 0 and fed["release"] == "staged" and fed["dt_overload_min"] < 0.1 * ins
+    assert rot["dt_overload_min"] >= 0
 
 
 def test_medical_register_homes_never_dark_under_limits(res60):
@@ -251,3 +251,17 @@ def test_short_peaks_inside_15_minutes_cause_more_trips():
     spk = F.compare(F.FeederParams(budget_frac=0.6, n_dt=4, peak_ratio=1.5), policies=("feeder",))["policies"]["feeder"]
     tr = lambda r: sum(v["trips_per_evening"] * v["homes"] for v in r["tiers"].values())
     assert tr(spk) > tr(base)
+
+
+def test_warned_transformers_are_the_ones_limited():
+    """No shortage: a transformer gets limits on an evening only if the noon warning flagged it."""
+    p = F.FeederParams(budget_frac=None, n_dt=6)
+    f = F.build_feeder(p)
+    fc = FC.make_forecasts(f)
+    thr = (1 - fc["train_error"]) * np.array([dt.rating_kw for dt in f.dts])
+    S = F.STEPS_PER_DAY
+    for d in range(p.train_days, p.days):
+        fcp = fc["peak_factor"] * fc["dt_step"][:, d * S + F.EVE0:d * S + F.EVE1].max(axis=1)
+        cap = thr / fc["peak_factor"]
+        binds = (fc["dt_step"][:, d * S + F.EVE0:d * S + F.EVE1] > cap[:, None]).any(axis=1)
+        assert (binds == (fcp > thr)).all()

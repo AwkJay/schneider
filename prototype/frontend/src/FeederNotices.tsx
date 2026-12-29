@@ -9,12 +9,13 @@ export default function FeederNotices({ watts = 300, initial = 'en', mode, recon
 }) {
   const [lang, setLang] = useState<Lang>(initial)
   const L = (k: string, v?: Record<string, string | number>) => t(lang, k, v)
-  const items: [string, string][] = [
-    ...(mode !== 'overload' ? [['fdNoonLabel', L('fdNoon', { w: num(lang, watts) })] as [string, string]] : []),
-    ...(mode !== 'shortage' ? [['fdNoonDtLabel', L('fdNoonDt', { w: num(lang, watts) })] as [string, string]] : []),
-    ['fdTripLabel', L('fdTrip', { m: num(lang, reconnect) })],
-    ['fdReleaseLabel', L('fdRelease')],
-    ['fdMedicalLabel', L('fdMedical')],
+  // an SMS time line: when each message arrives on a family's phone
+  const items: [string, string, string][] = [
+    ...(mode !== 'overload' ? [['12:00', 'fdNoonLabel', L('fdNoon', { w: num(lang, watts) })] as [string, string, string]] : []),
+    ...(mode !== 'shortage' ? [['12:00', 'fdNoonDtLabel', L('fdNoonDt', { w: num(lang, watts) })] as [string, string, string]] : []),
+    ['19:40', 'fdTripLabel', L('fdTrip', { m: num(lang, reconnect) })],
+    ['23:00', 'fdReleaseLabel', L('fdRelease')],
+    ['', 'fdMedicalLabel', L('fdMedical')],
   ]
   return (
     <div className="card">
@@ -26,8 +27,8 @@ export default function FeederNotices({ watts = 300, initial = 'en', mode, recon
         </span>
       </div>
       <div className="notices" lang={lang === 'mr' ? 'mr' : 'en'}>
-        {items.map(([k, v]) => (
-          <div key={k} className="nt"><small>{L(k)}</small>{v}</div>
+        {items.map(([tm, k, v]) => (
+          <div key={k} className="nt"><small>{tm ? `${tm} · ` : ''}{L(k)}</small>{v}</div>
         ))}
         <div className="nt"><small>{L('fdHelp')}</small></div>
       </div>

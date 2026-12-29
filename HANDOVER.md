@@ -44,8 +44,9 @@ Code map (backend `prototype/backend/feederflex/`): `feeder.py` whole-feeder mod
 - The controller uses only what a DISCOM can see (meter totals, feeder meter, weather, ratings). It never uses a home's hidden basic share.
 - Equal 300 W lifeline (own-history allowances were tested and hurt the poorest).
 - Two limits per home per evening (15:00 to 18:00 and 18:00 to 23:00), so the noon SMS can name tonight's limit; hourly limits made homes trip again and were dropped. 2-minute automatic reconnect; three tries then a 30-minute lockout.
-- After 23:00 limits rise from the noon forecast plus a 20% margin (the controller never sees live transformer load).
-- Legal route to ask for: an opt-in demand-response contract (with a daytime incentive) inside MSEDCL's demand-flexibility portfolio for the everyday overload case; mandatory limits only in a declared shortage, which needs a MERC order (Section 23). No "sandbox" claim. Limits must never be used to collect dues (MSEDCL dropped prepaid billing for homes after protests in 2025).
+- After 23:00 limits rise from the noon forecast plus a 20% margin (the controller never sees live transformer load); deferred load is assumed to come back over 2 hours.
+- The warning and the limits use the same test, so warned transformers are the ones limited. Baselines are judged against the same bar.
+- Legal route to ask for: an opt-in demand-response contract (with a daytime incentive) inside MSEDCL's demand-flexibility portfolio for the everyday overload case; mandatory limits only in a declared shortage, which needs a MERC order (Section 23). No "sandbox" claim. Limits must never be used to collect dues (MSEDCL dropped its prepaid billing plan in February 2025 after opposition).
 - Never claim: every home keeps its lights, fewer transformer failures, more revenue, or a proven gap in Schneider's products.
 - Changes go out as a patch and zip: the GitHub repo is a friend's and the user's account cannot push to it.
 
