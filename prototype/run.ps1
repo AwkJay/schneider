@@ -50,3 +50,4 @@ if (-not (Test-Path $dist) -or ($src.LastWriteTime -gt (Get-Item $dist).LastWrit
 Set-Location backend
 Write-Host "FeederFlex: open http://localhost:8000 (Ctrl+C to stop)"
 & $venvPy run.py
+exit $LASTEXITCODE

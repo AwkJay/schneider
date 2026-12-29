@@ -130,7 +130,7 @@ def run(data_dir, group=10, margin=1.1, train=14, test=7, months=(4, 5, 6), eve=
                 te, fc = te[keep_te], fc[keep_te]
                 actual = peak[te] > rating
                 thr = (1 - err) * rating
-                warn = dict(model=fc > thr, yesterday=peak[te - 1] > rating,
+                warn = dict(model=fc > thr, yesterday=peak[te - 1] > thr,   # same bar as the model
                             yesterday_weather=peak[te - 1] * np.array([fac(d, b) for d in te]) > thr,
                             no_weather=gk * P[te] > thr)
                 out["evenings"] += len(te)

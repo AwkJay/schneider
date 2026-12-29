@@ -10,7 +10,7 @@ The story, in the order to tell it:
 
 1. **Problem.** On hot evenings, after solar has stopped, Indian distribution transformers overload, and almost none has a meter that sees it coming (the common case). In the rarer evenings when a feeder is short, the DISCOM switches whole feeders or transformers off in turn, so every home loses lights and fans.
 2. **Predict.** At 12:00 FeederFlex forecasts each transformer's 18:00 to 23:00 peak from the home smart meters' 15-minute readings and the weather forecast, and warns which ones will go over their rating.
-3. **Share.** On warned transformers, or when the whole feeder is short, it sets a limit on homes' smart meters instead of cutting whole transformers. Every limit includes an equal 300 W lifeline and the rest is shared across the feeder. Overload minutes fall but not to zero (missed warnings), and a home that goes over its limit trips for 2 minutes. Homes on a medical-device register are never limited.
+3. **Share.** On warned transformers, or when the whole feeder is short, it sets a limit on homes' smart meters instead of cutting whole transformers. Every limit includes the same lifeline (300 W when it fits; about 260 W in the 60% stress test) and the rest is shared across the feeder. Overload minutes fall but not to zero (missed warnings), and a home that goes over its limit trips for 2 minutes. Homes on a medical-device register are never limited.
 4. **Solar.** A substation solar plant (as in Maharashtra's MSKVY 2.0) covers the afternoon; the shortage starts after sunset. The noon message asks homes to run heavy appliances in the afternoon.
 5. **After 23:00.** Limits are raised step by step from the forecast so returning pumps and geysers do not all come back at once.
 6. **Proof, money, risks.** All numbers are simulated: `prototype/docs/RESULTS.md` (Update 4; Update 3 has the set-up), `prototype/docs/feeder_results.txt`. Sources: `prototype/docs/EVIDENCE.md`.
@@ -30,7 +30,7 @@ powershell -ExecutionPolicy Bypass -File results.ps1 # regenerates docs\feeder_r
 
 Or double-click `prototype\run.bat`. On Linux or macOS: `prototype/run.sh`.
 
-- Backend tests: `test.ps1` (66 tests, about 2 minutes). Feeder results tables: `results.ps1` (about 3 minutes; writes UTF-8).
+- Backend tests: `test.ps1` (67 tests, about 2 minutes). Feeder results tables: `results.ps1` (about 3 minutes; writes UTF-8).
 - Python packages are pinned in `prototype/backend/requirements.lock` (Python 3.12 or 3.13). `run.ps1` reinstalls when that file changes and rebuilds the screens when `frontend/src` is newer than the last build.
 - Frontend (PowerShell): `cd prototype\frontend; npm install; npm run build; npm run lint`. Dev server: `npm run dev` (proxies /api to port 8000).
 - Screen smoke test (optional, needs the app running): `cd prototype\frontend; npm i --no-save jsdom@24; node scripts\smoke.mjs`. It clicks through every tab and checks the text; it cannot see layout or charts.

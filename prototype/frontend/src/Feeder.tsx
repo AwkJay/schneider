@@ -105,7 +105,7 @@ export default function Feeder() {
             {two.hot && <Kpi label="Hot evening (common): minutes transformers are over rating" value={`${fmt(two.hot.policies.none.dt_overload_min)} → ${fmt(two.hot.policies.feeder.dt_overload_min)}`}
               sub="per evening, 20 transformers added up; no control, then FeederFlex" cls="ok" />}
             {two.hot && <Kpi label="Hot evening: noon warning on unseen days" value={`${two.hot.warning.model.caught} of ${two.hot.warning.overloads}`}
-              sub={`overloads caught; yesterday's peak caught ${two.hot.warning.yesterday.caught}`} />}
+              sub={`overloads caught (${two.hot.warning.model.false_alarms} false); yesterday x weather ${two.hot.warning.yesterday_weather.caught} (${two.hot.warning.yesterday_weather.false_alarms} false)`} />}
             {two.short && <Kpi label="Short evening (8 units for 10 needed): dark per home" value={`${fmt(avg(two.short.policies.rotate, 'total_dark_min'))} → ${fmt(avg(two.short.policies.feeder, 'total_dark_min'), 1)} min`}
               sub="rotating cuts, then FeederFlex" cls="ok" />}
             {two.short && <Kpi label="Short evening: medical-device homes" value={`${fmt(two.short.policies.rotate.exempt_homes_dark_min)} → ${fmt(two.short.policies.feeder.exempt_homes_dark_min)} min`}
@@ -134,7 +134,7 @@ export default function Feeder() {
               <Kpi label="Minutes transformers are over rating: no control, then FeederFlex" value={`${fmt(base.dt_overload_min)} → ${fmt(ff.dt_overload_min)} min`}
                 sub={`per evening, all ${r.transformers.length} transformers added up`} cls="ok" />
               <Kpi label="Noon warning on unseen days" value={`${w.model.caught} of ${w.overloads}`}
-                sub={`overloads caught, ${w.model.false_alarms} false alarms; yesterday's peak caught ${w.yesterday.caught}`} />
+                sub={`overloads caught, ${w.model.false_alarms} false alarms; yesterday x weather caught ${w.yesterday_weather.caught} with ${w.yesterday_weather.false_alarms}`} />
               <Kpi label="Dark per home" value={`${fmt(avg(ff, 'total_dark_min'), 1)} min`} sub="per evening, FeederFlex" cls="ok" />
               <Kpi label="The cost: meter trips per home" value={fmt(avg(ff, 'trips_per_evening'), 2)} sub="per evening" />
             </>}
