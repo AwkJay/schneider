@@ -5,11 +5,11 @@ import type { Any } from './api'
 import type { Lang } from './i18n'
 import { num, t } from './i18n'
 
-export default function Household({ step, fault }: { step: number; fault: boolean }) {
+export default function Household({ step, fault, coop = false }: { step: number; fault: boolean; coop?: boolean }) {
   const [lang, setLang] = useState<Lang>('mr')
   const [id, setId] = useState(5)
   const [h, setH] = useState<Any>(null)
-  useEffect(() => { api.household(id).then(setH).catch(() => setH(null)) }, [id, step, fault])
+  useEffect(() => { if (coop) api.household(id).then(setH).catch(() => setH(null)) }, [id, step, fault, coop])
   const L = (k: string, v?: Any) => t(lang, k, v)
   const raw = typeof h?.basic_load_pct_today === 'number' ? h.basic_load_pct_today : 0
   const met: boolean = h?.guarantee_met ?? raw >= 95
@@ -21,15 +21,19 @@ export default function Household({ step, fault }: { step: number; fault: boolea
     minutes: np?.minutes != null ? num(lang, np.minutes) : '',
     pct: typeof np?.pct === 'number' ? num(lang, np.pct, 1) : np?.pct != null ? String(np.pct) : '',
   })
-  return (
+  if (!coop) return (
     <div className="grid" style={{ justifyItems: 'center' }}>
       <div style={{ maxWidth: 560, width: '100%' }}>
         <div className="note" style={{ marginBottom: 6 }}>
-          FeederFlex (whole feeder): the messages a home gets on a hot evening and on a short evening.
+          The messages a home gets from FeederFlex on a hot evening and on a short evening.
         </div>
-        <FeederNotices key={lang} initial={lang} />
+        <FeederNotices initial="mr" />
       </div>
-      <h2 style={{ marginTop: 16 }}>Co-op battery scenario (one transformer, 150 homes)</h2>
+    </div>
+  )
+  return (
+    <div className="grid" style={{ justifyItems: 'center' }}>
+      <h2>Co-op battery scenario (one transformer, 150 homes)</h2>
       <div className="note" style={{ maxWidth: 560 }}>
         The older part of the app: a shared battery on one transformer. Its fee and its 95% basic-load rule belong to
         that scenario, not to the whole-feeder FeederFlex.

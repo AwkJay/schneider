@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Area, Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import type { Any } from './api'
 import { api, fmt, TIERS } from './api'
+
+const tick = (v: number) => (Math.abs(v) >= 10 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(1).replace(/\.0$/, '') : String(Number(v.toPrecision(1))))
 import { Kpi } from './Discom'
 import FeederNotices from './FeederNotices'
 
@@ -11,7 +13,7 @@ const FPOL_SHORT: Record<string, string> = {
 }
 const AREAS = ['poorer area', 'mixed area', 'richer area']
 
-type Opt = { budget: number; response: number; reconnect: number; cut: number; lifeline: number; coverage: number; solar: number; june: number; shift: number; enrol: number; older: number }
+type Opt = { budget: number; response: number; reconnect: number; cut: number; lifeline: number; coverage: number; solar: number; june: number; shift: number; enrol: number; older: number; storage: number }
 
 function Chips({ label, value, opts, on }: { label: string; value: number; opts: [number, string][]; on: (v: number) => void }) {
   return (
@@ -32,16 +34,17 @@ function avg(o: Any, k: string): number {
 }
 
 export default function Feeder() {
-  const [o, setO] = useState<Opt>({ budget: 0, response: 0.8, reconnect: 2, cut: 60, lifeline: 300, coverage: 100, solar: 100, june: 0, shift: 0, enrol: 100, older: 0 })
+  const [o, setO] = useState<Opt>({ budget: 0, response: 0.8, reconnect: 2, cut: 60, lifeline: 300, coverage: 100, solar: 100, june: 0, shift: 0, enrol: 100, older: 0, storage: 0 })
   const [got, setGot] = useState<{ q: string; r?: Any; err?: string } | null>(null)
   const [last, setLast] = useState<Any>(null)
-  const [two, setTwo] = useState<{ hot?: Any; short?: Any }>({})
+  const [two, setTwo] = useState<{ hot?: Any; short?: Any; bat?: Any }>({})
   useEffect(() => {
     // headline for both evenings with default settings, shown above the controls
     api.feeder('budget_pct=0').then((x) => setTwo((t) => ({ ...t, hot: x }))).catch(() => {})
     api.feeder('budget_pct=80').then((x) => setTwo((t) => ({ ...t, short: x }))).catch(() => {})
+    api.feeder('budget_pct=60&storage_kwh=500').then((x) => setTwo((t) => ({ ...t, bat: x }))).catch(() => {})
   }, [])
-  const q = new URLSearchParams({ budget_pct: String(o.budget), response: String(o.response), reconnect_min: String(o.reconnect), cut_minutes: String(o.cut), lifeline_w: String(o.lifeline), coverage_pct: String(o.coverage), solar_pct: String(o.solar), solar_month: o.june ? 'jun' : 'apr', shift_pct: String(o.shift), enrol_pct: String(o.enrol), ratings: o.older ? 'older' : 'typical' }).toString()
+  const q = new URLSearchParams({ budget_pct: String(o.budget), response: String(o.response), reconnect_min: String(o.reconnect), cut_minutes: String(o.cut), lifeline_w: String(o.lifeline), coverage_pct: String(o.coverage), solar_pct: String(o.solar), solar_month: o.june ? 'jun' : 'apr', shift_pct: String(o.shift), enrol_pct: String(o.enrol), ratings: o.older ? 'older' : 'typical', storage_kwh: String(o.storage) }).toString()
   useEffect(() => {
     let live = true
     api.feeder(q).then((x) => { if (live) { setGot({ q, r: x }); setLast(x) } }).catch((e) => { if (live) setGot({ q, err: String(e) }) })
@@ -59,10 +62,13 @@ export default function Feeder() {
   const tiles: Any[] = w?.last_day?.transformers ?? []
   const pr: Any = r?.profile
   const dayData = pr ? pr.demand_kw.map((d: number, i: number) => {
-    const mins = 14 * 60 + i * 15
+    const mins = 6 * 60 + i * 15
     const hh = Math.floor(mins / 60) % 24
+    const chg = pr.battery_charge_kw?.[i] ?? 0
+    const dis = pr.battery_discharge_kw?.[i] ?? 0
     return { h: `${String(hh).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`, demand: d, solar: pr.solar_kw[i],
-      supply: pr.grid_kw != null && mins < 23 * 60 ? pr.grid_kw + pr.solar_kw[i] : null }
+      charge: pr.battery_charge_kw ? -chg : null, discharge: pr.battery_discharge_kw ? dis : null,
+      supply: pr.grid_kw != null && mins >= 15 * 60 && mins < 23 * 60 ? pr.grid_kw + pr.solar_kw[i] + dis : null }
   }) : []
   const a23 = ff?.after23
   const a23i = ff?.after23_if_instant
@@ -108,13 +114,15 @@ export default function Feeder() {
               sub={`overloads caught (${two.hot.warning.model.false_alarms} false); yesterday x weather ${two.hot.warning.yesterday_weather.caught} (${two.hot.warning.yesterday_weather.false_alarms} false)`} />}
             {two.short && <Kpi label="Short evening (8 units for 10 needed): dark per home" value={`${fmt(avg(two.short.policies.rotate, 'total_dark_min'))} → ${fmt(avg(two.short.policies.feeder, 'total_dark_min'), 1)} min`}
               sub="rotating cuts, then FeederFlex" cls="ok" />}
-            {two.short && <Kpi label="Short evening: medical-device homes" value={`${fmt(two.short.policies.rotate.exempt_homes_dark_min)} → ${fmt(two.short.policies.feeder.exempt_homes_dark_min)} min`}
-              sub="dark per evening; their meters are never limited" cls="ok" />}
+            {two.bat && <Kpi label="Deep shortage (6 for 10) + 500 kWh solar battery: dark per home" value={`${fmt(avg(two.bat.policies.rotate, 'total_dark_min'))} → ${fmt(avg(two.bat.policies.feeder, 'total_dark_min'), 1)} min`}
+              sub="battery with rotating cuts, then battery + FeederFlex" cls="ok" />}
           </div>
         )}
         <div style={{ marginTop: 8 }}>
           <Chips label="Explore tonight" value={o.budget}
             opts={[[0, 'Hot evening, enough power (common)'], [80, 'Short evening: 8 units for 10 needed'], [60, 'Stress test: 6 for 10'], [45, '4.5 for 10']]} on={(v) => setO({ ...o, budget: v })} />
+          {o.budget > 0 && <Chips label="Shared battery at the substation, charged only from solar" value={o.storage}
+            opts={[[0, 'None'], [500, '500 kWh'], [1000, '1 MWh'], [2000, '2 MWh']]} on={(v) => setO({ ...o, storage: v })} />}
         </div>
       </div>
       {msg && <div className="note">{msg}</div>}
@@ -131,10 +139,10 @@ export default function Feeder() {
               <Kpi label="The cost: meter trips per home" value={fmt(avg(ff, 'trips_per_evening'), 1)}
                 sub={`per evening, ${fmt(shown.reconnect_min ?? 2)} min each; ${fmt(ff.homes_dark_over_30_min_pct, 1)}% of homes dark over 30 min`} cls={avg(ff, 'trips_per_evening') > 3 ? 'warn' : ''} />
             </> : <>
-              <Kpi label="Minutes transformers are over rating: no control, then FeederFlex" value={`${fmt(base.dt_overload_min)} → ${fmt(ff.dt_overload_min)} min`}
-                sub={`per evening, all ${r.transformers.length} transformers added up`} cls="ok" />
-              <Kpi label="Noon warning on unseen days" value={`${w.model.caught} of ${w.overloads}`}
-                sub={`overloads caught, ${w.model.false_alarms} false alarms; yesterday x weather caught ${w.yesterday_weather.caught} with ${w.yesterday_weather.false_alarms}`} />
+              <Kpi label="Hottest transformer winding: no control, then FeederFlex" value={`${fmt(base.thermal.peak_hot_spot_c)} → ${fmt(ff.thermal.peak_hot_spot_c)} °C`}
+                sub="hot-spot estimate; 98 °C is the usual design reference" cls="ok" />
+              <Kpi label="Lowest voltage at a home" value={`${fmt(base.lv?.lowest_voltage_pu, 3)} → ${fmt(ff.lv?.lowest_voltage_pu, 3)} pu`}
+                sub={`limit 0.94 pu; wire losses ${fmt(base.lv?.losses_pct_of_energy, 1)}% → ${fmt(ff.lv?.losses_pct_of_energy, 1)}% (modelled)`} />
               <Kpi label="Dark per home" value={`${fmt(avg(ff, 'total_dark_min'), 1)} min`} sub="per evening, FeederFlex" cls="ok" />
               <Kpi label="The cost: meter trips per home" value={fmt(avg(ff, 'trips_per_evening'), 2)} sub="per evening" />
             </>}
@@ -165,24 +173,27 @@ export default function Feeder() {
             </div>
           </details>
           <div className="card">
-            <h2>A typical test day on the feeder: the solar plant stops before the evening peak</h2>
+            <h2>{pr?.battery_discharge_kw ? 'A typical test day: the battery stores spare solar by day and gives it back in the evening' : 'A typical test day on the feeder: the solar plant stops before the evening peak'}</h2>
             <div style={{ height: 240 }}>
               <ResponsiveContainer>
                 <ComposedChart data={dayData}>
                   <CartesianGrid stroke="#e6e9ee" vertical={false} />
-                  <XAxis dataKey="h" interval={3} /><YAxis unit=" kW" width={70} />
+                  <XAxis dataKey="h" interval={7} /><YAxis unit=" kW" width={70} />
                   <Tooltip formatter={(v: Any) => `${Number(v).toFixed(0)} kW`} />
                   <Legend />
                   <Area dataKey="solar" name="Solar plant output" fill="#F2C94C" stroke="#B7791F" isAnimationActive={false} />
                   <Line dataKey="demand" name="Homes' demand" stroke="#1E2B3C" dot={false} isAnimationActive={false} />
-                  {shortage && <Line dataKey="supply" name="Grid allocation + solar" stroke="#B42318" strokeDasharray="5 3" dot={false} isAnimationActive={false} />}
+                  {pr?.battery_charge_kw && <Area dataKey="charge" name="Battery charging (from solar)" fill="#9DC3E6" stroke="#2E75B6" isAnimationActive={false} />}
+                  {pr?.battery_discharge_kw && <Area dataKey="discharge" name="Battery giving back" fill="#2E75B6" stroke="#1F4E79" isAnimationActive={false} />}
+                  {shortage && <Line dataKey="supply" name={pr?.battery_discharge_kw ? 'Grid allocation + solar + battery' : 'Grid allocation + solar'} stroke="#B42318" strokeDasharray="5 3" dot={false} isAnimationActive={false} />}
                 </ComposedChart>
               </ResponsiveContainer>
             </div>
             <div className="note">
-              {r.solar?.label}; plant {fmt(r.solar?.plant_kwp)} kWp. Averages over the 14 test days, 14:00 to 01:00.
-              More solar does not reduce evening darkness: the shortage starts after sunset. What solar can do is run
-              heavy appliances in the afternoon, which the noon message asks homes to do.
+              {r.solar?.label}; plant {fmt(r.solar?.plant_kwp)} kWp. Averages over the 14 test days, 06:00 to 01:00.{pr?.battery_charge_kw ? ' Charging is drawn below zero.' : ''}{' '}
+              {pr?.battery_discharge_kw
+                ? 'Without the battery, more solar does not reduce evening darkness, because the shortage starts after sunset. The battery moves spare daytime solar into the evening gap; the noon message also asks homes to run heavy appliances in the afternoon.'
+                : 'More solar does not reduce evening darkness: the shortage starts after sunset. What solar can do is run heavy appliances in the afternoon, which the noon message asks homes to do, or charge a shared battery (pick one above).'}
             </div>
           </div>
           <div className="card">
@@ -228,7 +239,7 @@ export default function Feeder() {
                 <ResponsiveContainer>
                   <BarChart data={byTier}>
                     <CartesianGrid stroke="#e6e9ee" vertical={false} />
-                    <XAxis dataKey="tier" /><YAxis unit=" min" width={60} />
+                    <XAxis dataKey="tier" /><YAxis unit=" min" width={60} tickFormatter={tick} allowDecimals />
                     <Tooltip formatter={(v: Any) => `${Number(v).toFixed(1)} min`} />
                     <Legend />
                     {pols.map((p) => <Bar key={p} dataKey={p} name={FPOL_SHORT[p]} fill={FPOL_COLOR[p]} isAnimationActive={false} />)}
@@ -242,7 +253,7 @@ export default function Feeder() {
                 <ResponsiveContainer>
                   <BarChart data={byArea}>
                     <CartesianGrid stroke="#e6e9ee" vertical={false} />
-                    <XAxis dataKey="area" tickFormatter={(a: string) => a.split(' ')[0]} /><YAxis unit=" min" width={60} />
+                    <XAxis dataKey="area" tickFormatter={(a: string) => a.split(' ')[0]} /><YAxis unit=" min" width={60} tickFormatter={tick} />
                     <Tooltip formatter={(v: Any) => `${Number(v).toFixed(1)} min`} />
                     {pols.map((p) => <Bar key={p} dataKey={p} name={FPOL_SHORT[p]} fill={FPOL_COLOR[p]} isAnimationActive={false} />)}
                   </BarChart>
@@ -251,33 +262,27 @@ export default function Feeder() {
               <div className="note">Splitting the power per transformer leaves poorer areas darker, because their transformers have less room above the lifeline. Sharing across the feeder protects them. With an equal lifeline, richer homes trip more: their fridge and fans can be above it.</div>
             </div>
           </div>
-          <div className="grid g2">
-            <div className="card">
-              <h2>All policies</h2>
-              <table>
-                <thead><tr><th>Policy</th><th className="r">Dark min</th><th className="r">Basic lost, poorest</th><th className="r">Trips</th><th className="r">Over rating</th></tr></thead>
-                <tbody>
-                  {pols.map((p) => (
-                    <tr key={p}>
-                      <td>{FPOL_SHORT[p]}</td>
-                      <td className="r">{fmt(avg(r.policies[p], 'total_dark_min'), 1)}</td>
-                      <td className="r">{fmt(r.policies[p].tiers[TIERS[0]].dark_min, 1)}</td>
-                      <td className="r">{fmt(avg(r.policies[p], 'trips_per_evening'), 1)}</td>
-                      <td className="r">{fmt(r.policies[p].dt_overload_min, 1)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <div className="note" style={{ marginTop: 6 }}>
-                Per home per evening. Over rating: minutes per evening transformers are overloaded, all added up.
-                {ff.exempt_homes > 0 && ` Homes on the medical-device register (${ff.exempt_homes}) are dark ${fmt(ff.exempt_homes_dark_min)} min with FeederFlex${shortage ? `, ${fmt(base.exempt_homes_dark_min)} with rotating cuts` : ''}.`}
-                Most of the gain over rotating cuts comes from using meter limits at all; sharing across the feeder adds
-                protection for poorer areas.
+          {shortage && <div className={`grid ${o.storage > 0 ? 'g2' : ''}`}>
+            {shortage && o.storage > 0 && r.storage_cost?.kwh > 0 && (
+              <div className="card">
+                <h2>Shared solar battery: {fmt(o.storage)} kWh at the substation</h2>
+                <div className="note">
+                  Charged 06:00 to 15:00 only from solar the feeder does not need ({fmt(ff.storage.charged_from_solar_kwh_per_evening)} kWh a day),
+                  then discharged where the noon forecast shows the evening shortfall ({fmt(ff.storage.discharged_kwh_per_evening)} kWh used an evening).
+                  Dark minutes per home: rotating cuts with this battery {fmt(avg(base, 'total_dark_min'), 1)}, FeederFlex with it {fmt(avg(ff, 'total_dark_min'), 1)}.
+                  Fair sharing matters when the battery is smaller than the shortage; with a battery big enough for the shortage, rotating cuts also get close to zero.
+                </div>
+                <table style={{ marginTop: 6 }}>
+                  <tbody>
+                    <tr><td>Cost to build (Indian 2026 prices)</td><td className="r">Rs {(r.storage_cost.capex_rs.low / 1e7).toFixed(2)} to {(r.storage_cost.capex_rs.high / 1e7).toFixed(2)} crore</td></tr>
+                    <tr><td>Per home on the feeder, up front</td><td className="r">Rs {r.storage_cost.capex_per_home_rs.low.toLocaleString('en-IN')} to {r.storage_cost.capex_per_home_rs.high.toLocaleString('en-IN')}</td></tr>
+                    <tr><td>Per home a month, after what moving solar into the evening earns</td><td className="r">Rs {r.storage_cost.net_per_home_per_month_rs.low} to {r.storage_cost.net_per_home_per_month_rs.high}</td></tr>
+                  </tbody>
+                </table>
+                <div className="note" style={{ marginTop: 6 }}>Capex from IEEFA (Dec 2026) and a Jaipur distribution tender (Aug 2026); 2 hours of storage; 12-year life, 10% cost of capital, 300 cycles a year and 10% extra for a 2-hour battery are assumptions. The DISCOM would pay and recover it in tariffs, as Delhi's regulator allows for BRPL's substation batteries.</div>
               </div>
-            </div>
-          </div>
-          <div className="grid g2">
-            {shortage && a23 && (
+            )}
+            {a23 && (
               <div className="card">
                 <h2>After 11 pm: the limits lift and delayed use comes back</h2>
                 <table>
@@ -295,6 +300,34 @@ export default function Feeder() {
                 </div>
               </div>
             )}
+          </div>}
+          <div className="grid g2">
+            <div className="card">
+              <h2>All policies</h2>
+              <table>
+                <thead><tr><th>Policy</th><th className="r">Dark min</th><th className="r">Basic lost, poorest</th><th className="r">Trips</th><th className="r">Over rating</th><th className="r">Wire losses</th></tr></thead>
+                <tbody>
+                  {pols.map((p) => (
+                    <tr key={p}>
+                      <td>{FPOL_SHORT[p]}</td>
+                      <td className="r">{fmt(avg(r.policies[p], 'total_dark_min'), 1)}</td>
+                      <td className="r">{fmt(r.policies[p].tiers[TIERS[0]].dark_min, 1)}</td>
+                      <td className="r">{fmt(avg(r.policies[p], 'trips_per_evening'), 1)}</td>
+                      <td className="r">{fmt(r.policies[p].dt_overload_min, 1)}</td>
+                      <td className="r">{fmt(r.policies[p].lv?.losses_pct_of_energy, 1)}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="note" style={{ marginTop: 6 }}>
+                Per home per evening. Over rating: minutes per evening transformers are overloaded, all added up. Wire
+                losses: transformers and low-voltage lines, 15:00 to 01:00, as a share of the energy delivered, on an assumed
+                network (modelled; lowest voltage {fmt(ff.lv?.lowest_voltage_pu, 3)} pu with FeederFlex).
+                {ff.exempt_homes > 0 && ` Homes on the medical-device register (${ff.exempt_homes}) are dark ${fmt(ff.exempt_homes_dark_min)} min with FeederFlex${shortage ? `, ${fmt(base.exempt_homes_dark_min)} with rotating cuts` : ''}.`}{' '}
+                Most of the gain over rotating cuts comes from using meter limits at all; sharing across the feeder adds
+                protection for poorer areas.
+              </div>
+            </div>
             <div className="card">
               <h2>Transformer heat and what it is worth</h2>
               <div className="note">

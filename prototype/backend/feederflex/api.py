@@ -205,7 +205,8 @@ def feeder(budget_pct: Optional[int] = Query(None), seed: int = Query(7, ge=0, l
            coverage_pct: int = Query(100, ge=50, le=100), solar_pct: int = Query(100, ge=0, le=300),
            solar_month: str = Query("apr"), shift_pct: int = Query(0, ge=0, le=50),
            release: str = Query("staged"), enrol_pct: int = Query(100, ge=10, le=100),
-           ratings: str = Query("typical")):
+           ratings: str = Query("typical"), storage_kwh: int = Query(0, ge=0, le=4000),
+           dt_storage_kwh: int = Query(0, ge=0, le=200), dt_storage_n: int = Query(0, ge=0, le=20)):
     """Feeder layer: 20 transformers, rotating cuts vs meter limits, and the overload warning.
     budget_pct: evening feeder budget as % of the typical feeder peak, 40 to 100; 0 or missing = no shortage.
     enrol_pct: with no shortage, the share of homes on the opt-in contract (only they get limits)."""
@@ -223,7 +224,7 @@ def feeder(budget_pct: Optional[int] = Query(None), seed: int = Query(7, ge=0, l
         raise HTTPException(422, "ratings must be typical or older")
     frac = None if not budget_pct else budget_pct / 100
     key = (frac, seed, float(response), float(reconnect_min), cut_minutes, lifeline_w, coverage_pct, solar_pct,
-           solar_month, shift_pct, release, enrol_pct, ratings)
+           solar_month, shift_pct, release, enrol_pct, ratings, storage_kwh, dt_storage_kwh, dt_storage_n)
     with _FEEDER_LOCK:
         hit = _FEEDER_CACHE.get(key)
     if hit is None:
@@ -232,8 +233,13 @@ def feeder(budget_pct: Optional[int] = Query(None), seed: int = Query(7, ge=0, l
                                          lifeline_kw=lifeline_w / 1000, coverage=coverage_pct / 100,
                                          solar_frac=solar_pct / 100, solar_start=starts[solar_month],
                                          shift_frac=shift_pct / 100, release=release, enrol_frac=enrol_pct / 100,
-                                         rating_margin=margins[ratings]))
+                                         rating_margin=margins[ratings], storage_kwh=float(storage_kwh),
+                                         dt_storage_kwh=float(dt_storage_kwh), dt_storage_n=dt_storage_n))
         hit["value"] = economics.feeder_value(n_dt=len(hit["transformers"]), homes=hit["homes"])
+        hit["storage_cost"] = economics.storage_cost(storage_kwh, homes=hit["homes"])
+        n_b = dt_storage_n or len(hit["transformers"])
+        hit["dt_storage_cost"] = (economics.storage_cost(dt_storage_kwh * n_b, homes=hit["homes"],
+                                                         capex_rs_per_kwh=(15_000, 15_000)) if dt_storage_kwh else dict(kwh=0))
         with _FEEDER_LOCK:
             if len(_FEEDER_CACHE) > 64:
                 _FEEDER_CACHE.clear()
@@ -245,8 +251,8 @@ def feeder(budget_pct: Optional[int] = Query(None), seed: int = Query(7, ge=0, l
 def warm():
     def _w():
         try:
-            for b in (0, 60, 80):
-                feeder(b, 7, 0.8, 2.0, 60, 300, 100, 100, "apr", 0, "staged", 100, "typical")
+            for b, e in ((0, 0), (60, 0), (80, 0), (60, 500)):
+                feeder(b, 7, 0.8, 2.0, 60, 300, 100, 100, "apr", 0, "staged", 100, "typical", e, 0, 0)
             C.compare(_start_params())
         except Exception as e:                  # warm-up only fills the cache; say why it failed
             print(f"FeederFlex warm-up failed: {e!r}")

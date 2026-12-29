@@ -1,4 +1,4 @@
-# Feeder Flex prototype: results
+# FeederFlex prototype: results
 
 All numbers below come from the code in this repo. Nothing is typed in by hand. Each table has the command that prints it. Commands are run from `prototype/backend` with `../.venv/bin/python`.
 
@@ -522,3 +522,41 @@ This is small. For scale, the national programme already pays the meter contract
 **Rules and the route to a pilot (checked at source, EVIDENCE rows 36 to 41, 47 to 49).** MERC's 2024 demand-flexibility regulations have no sandbox and no direct load control; the draft regulations describe demand response as consumers "agreeing to modulate their load shapes through a contract with the licensee" (EVIDENCE row 39; the final text was not checked for that wording). The Ministry of Power's draft Rights of Consumers (Amendment) Rules of March 2026, which reviewers point to as adding a demand-response framework and a peak time-of-day rate for homes, were not checked here. So there are two routes, and they must not be mixed. For the everyday overload case: opt-in contracts, with an incentive (MERC already gives homes a daytime rebate of Rs 0.80 to 1.00 per kWh from 9 am to 5 pm, as reported for the March 2025 order), counted toward MSEDCL's demand-flexibility portfolio. For a declared shortage, where all homes would be limited instead of whole feeders cut: a MERC order under Section 23 of the Electricity Act, which lets the Commission regulate supply for "equitable distribution", used as an emergency power and not as pilot approval; such an order would also have to amend MERC's approved load-shedding protocol (feeders grouped A to G by loss levels) for the pilot feeder, since an equal lifeline cuts across loss-based priority. A 300 W lifeline is far below a home's sanctioned load, which is why the shortage case needs that order. The 2020 consumer rights rules do not define an interruption; MERC's 2021 rules count anything over 3 minutes as sustained, so a 2-minute reconnect is a short interruption, but the 30-minute lockout is a sustained one: the meter logs it and compensation under the rules is likely, which is a real cost (amounts not verified). Whether MSEDCL meters reconnect by themselves after a load-limit trip is not stated in its specification. Politics: MSEDCL dropped its prepaid billing plan in February 2025 after opposition and kept smart meters with time-of-day billing, so limits must be opt-in where possible, logged publicly, never used to collect dues, and come with a complaint route (MSEDCL helpline, then the Consumer Grievance Redressal Forum, then the Electricity Ombudsman). Open points: MERC's interruption definition refers to voltage at the supply terminals, so whether a meter trip counts is not settled; Reg 18.3 asks for a week's notice of scheduled outages, and a noon SMS gives six hours, which is a reason to treat limits as demand response and not as outages; the meter clause cited is from MSEDCL's 2020 prepaid meter specification, and the postpaid smart meters now going in were not checked; the daytime rebate already goes to every time-of-day home, so the opt-in incentive needs its own funding from the demand-flexibility programme; a medical register holds health data, so it needs consent under the DPDP Act 2023 and a yearly re-check. MSEDCL sheds load by whole 11 kV feeders, not by rotating transformers inside one feeder; rotating transformers is the closest comparison on one feeder. Deep feeder-wide shortages have become rare (peak shortfall 4.0% nationally in FY23, near zero in FY25; Maharashtra shed 2,357 MW in April 2022 and 0 in March 2025), so the common case is local transformer overload on hot evenings, and the shortage case is the emergency one.
 
 **Still not modelled.** Phase imbalance and voltage. Power factor (ratings are in kW; at 0.9 a kVA rating would see more overloads). Meter communication failures and delays (CEA asks for load commands within 5 minutes for 95% of meters). Errors in which home sits on which transformer. How people actually respond to the noon message (the 20% shift is an assumption). Who keeps and audits the medical register. The Marathi text needs a native speaker's review. Whether a richer home's fridge above 300 W should be protected is a regulator's choice.
+
+## Update 5, 30 Dec 2026: a shared solar battery, and wire losses and voltage
+
+Why: an honest review against the Challenge 03 text found that FeederFlex shares a shortage fairly but adds no energy. The challenge asks for shared storage too. This update adds a battery at the substation that is charged only from solar the feeder does not need, and measures wire losses and voltage on all 20 transformers. Everything here is simulated, on the same feeder and evenings as Update 4. Update 4's numbers do not change. Full tables: the last three sections of `docs/feeder_results.txt`.
+
+**How the battery works.** 2-hour battery (500 kWh gives 250 kW), 90% round trip. It charges 06:00 to 15:00 only from the substation plant's solar above what the homes use at that time, never from the grid. At noon FeederFlex forecasts the evening shortfall (forecast demand minus grid allocation and solar) and plans the discharge in proportion to it, so the battery is spent where the gap is largest. The plan goes into the same budget the fair limits share. The battery-only line below is the same battery with today's rotating cuts, so it shows what fair sharing adds beyond storage.
+
+| dark minutes per home per evening | no battery | 500 kWh | 1 MWh | 2 MWh |
+|---|---|---|---|---|
+| 80% power, battery + rotating cuts | 25.3 | 0.4 | 0.0 | 0.0 |
+| 80% power, battery + FeederFlex | 3.6 | 0.2 | 0.1 | 0.1 |
+| 60% power, battery + rotating cuts | 77.6 | 37.9 | 2.6 | 0.0 |
+| 60% power, battery + FeederFlex | 9.5 | 3.6 | 0.3 | 0.1 |
+| 45% power, battery + rotating cuts | 119.6 | 84.0 | 47.6 | 0.0 |
+| 45% power, battery + FeederFlex | 16.9 | 9.0 | 4.5 | 0.1 |
+
+What it says:
+- On the common short evening (80%), a 500 kWh battery alone nearly ends the darkness (25 to 0.4 minutes). Fair sharing adds little there. Saying so plainly is part of the pitch.
+- Fair sharing matters when the battery is smaller than the shortage. At 60% with 500 kWh: battery alone 38 minutes, battery plus FeederFlex 3.6 (trips per home 0.8, 0.3% of homes dark over 30 minutes). At 45% with 1 MWh: 48 against 4.5.
+- With a battery as big as the shortage, both reach zero; FeederFlex is then slightly worse (0.1 minutes, 0.03 trips per home) because a few limits still bind.
+- Power matters as much as energy. A 4-hour battery of the same size (half the power) does worse: at 60%, 500 kWh gives 43 and 5.4 minutes, 1 MWh gives 19 and 2.8.
+- The substation battery does nothing for transformer overloads on hot evenings, which are the common case. Those still need the noon warning and limits (33 to 9 overload minutes on seed 7).
+- About half of the solar the battery stores in a 500 kWh case is used at 80% (251 of 500 kWh): the shortfall that evening is smaller than the battery.
+
+**Cost (EVIDENCE rows 50 to 53).** Rs 11,900 to 16,500 per kWh built (IEEFA Dec 2026 all-in; Jaipur DISCOM distributed tender Aug 2026; plus 10% assumed for a 2-hour battery). 12-year life, 10% cost of capital, 2% upkeep a year and 300 cycles a year are assumptions. Earnings: stored solar (Rs 2.82 to 3.10 per kWh) replaces evening purchases (Rs 4 to 5).
+
+| battery | cost to build | per home up front (3,100 homes) | per home a month, after earnings |
+|---|---|---|---|
+| 500 kWh | Rs 0.59 to 0.82 crore | Rs 1,919 to 2,661 | Rs 19 to 34 |
+| 1 MWh | Rs 1.19 to 1.65 crore | about Rs 3,800 to 5,300 | Rs 38 to 67 |
+
+The DISCOM would own or lease it and recover it in tariffs, as Delhi's regulator allowed for BSES Rajdhani's Kilokari and Shivalik batteries (about Rs 3 lakh per MW a month). Central viability gap funding (about Rs 18 lakh per MWh) is not counted; whether a feeder-sized battery qualifies is not known.
+
+**Batteries at transformers (hot evening).** A 20 kWh battery at a transformer, used only above 95% of rating, cuts overloads: typical transformers 33 to 0 minutes with one on every transformer, 33 to 8.6 with one on the five most-warned. On older, heavily loaded transformers: 761 to 47 minutes with all 20 (FeederFlex alone 13). But a 20 kWh battery costs about Rs 3 lakh, twice a new 100 kVA transformer, so for overloads the warning plus limits is cheaper. Not in the main story.
+
+**Wire losses and voltage (modelled).** Each transformer and its low-voltage lines use a curve fitted to the 3-phase load flow in `scripts/lv_check.py` (assumed 100 kVA network, three 400 m overhead lines, uneven phases), scaled to each transformer's rating (`scripts/fit_lv.py`). Losses 15:00 to 01:00 are 2.2% to 2.9% of energy delivered. On typical transformers no home goes below 0.94 pu. On older, heavily loaded transformers with no control the lowest voltage is 0.938 pu (1.1 minutes an evening below 0.94); with FeederFlex 0.966. Losses rise when more homes are served (60% with 1 MWh: 131 kWh against 101 without), so do not claim loss savings: the gain is voltage on overloaded transformers. A substation battery cannot cut transformer or low-voltage losses.
+
+**Still not modelled.** Battery ageing, the battery failing on the evening it is needed, cloudy days with little to charge from (the June case in Update 4 has weaker solar), the battery's own space and protection, and any real loss or voltage measurement.

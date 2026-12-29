@@ -82,6 +82,11 @@ class FeederParams:
     solar_start: str = "2020-04-15"     # PVGIS hourly output for Nashik 2020 from this date (real weather)
     intraday: bool = True               # re-scale the solar forecast every hour from the last hour
     peak_ratio: float = 1.0             # highest draw inside 15 min / 15-min mean, seen by the limiter (1 = mean only)
+    storage_kwh: float = 0.0            # shared battery at the substation, charged only from solar 06:00-15:00
+    storage_hours: float = 2.0          # its energy / power: 2 hours fits the short evening peak
+    storage_eff: float = 0.9            # round trip
+    dt_storage_kwh: float = 0.0         # battery at a transformer (own meter, shaves that transformer's peak)
+    dt_storage_n: int = 0               # on this many most-overloaded transformers (0 = all of them)
     weather_persist: float = 0.0        # 0: each day's heat drawn on its own; e.g. 0.7: hot spells last days
     rebound_hours: float = 2.0          # deferred load comes back over this long after 23:00 (front-loaded)
     release_margin: float = 0.2         # staged release: extra share added to the forecast load before giving room
@@ -302,6 +307,36 @@ def thermal(load_kw, rating_kw, amb_c, x=0.8, y=1.6, R=6.0, top_rise=35.0, hs_gr
     return hs, ageing_h
 
 
+# Losses and voltage of one transformer's LV network, fitted by scripts/fit_lv.py from the 3-phase load
+# flow of lv_check.py (assumed network: 100 kVA, three 400 m overhead feeders, phases 40/33/27 %, pf 0.95),
+# scaled to each transformer's rating. Modelled, not measured.
+_LV_LOSS = (4.822e-04, -8.719e-03, 3.652e-01)        # kW of losses at P kW on the 100 kVA network
+_LV_VMIN = (-8.520e-07, -7.055e-04, 1.043e+00)       # lowest LV voltage, pu, at P kW
+_LV_BASE_KW = 95.0                                    # 100 kVA at pf 0.95
+
+
+def lv_losses_and_voltage(load_kw: np.ndarray, rating_kw: float):
+    """(losses kW, lowest voltage pu) per step for one transformer and its LV lines."""
+    x = np.asarray(load_kw) / rating_kw * _LV_BASE_KW
+    loss = np.polyval(_LV_LOSS, x) * rating_kw / _LV_BASE_KW
+    loss = np.where(np.asarray(load_kw) > 1e-6, loss, 0.0)      # a switched-off transformer has no losses
+    v = np.polyval(_LV_VMIN, x)
+    return loss, v
+
+
+def _waterfill(short_kw: np.ndarray, target_kw_steps: float, cap_kw: float) -> np.ndarray:
+    """Battery discharge plan: in proportion to the forecast shortfall, at most cap_kw, adding up to
+    target_kw_steps (kW x steps). Uses less if the forecast shortfall is smaller than the battery."""
+    full = np.minimum(short_kw, cap_kw)
+    if full.sum() <= target_kw_steps or target_kw_steps <= 0:
+        return full if target_kw_steps > 0 else np.zeros_like(short_kw)
+    lo, hi = 0.0, 1.0
+    for _ in range(50):
+        mid = 0.5 * (lo + hi)
+        lo, hi = (mid, hi) if np.minimum(mid * short_kw, cap_kw).sum() < target_kw_steps else (lo, mid)
+    return np.minimum(hi * short_kw, cap_kw)
+
+
 def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
     """Run the test days from 15:00 to 01:00 under one policy. The shortage window is
     15:00-23:00: the feeder gets a fixed grid allocation plus whatever the substation solar
@@ -338,6 +373,25 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
     solar_all = 0.0
     hot_peak = np.zeros(n)
     ageing_h = 0.0
+    loss_kwh = 0.0
+    loss_energy_kwh = 0.0
+    v_low = 1.1
+    v_low_min = 0.0
+    st_in = st_out = 0.0
+    st_charge_prof = np.zeros(SIM0 - 24)               # average kW charging 06:00-15:00
+    st_out_prof = np.zeros(W)                          # average kW discharging 15:00-23:00
+    dtb_used = 0.0
+    dem_all = sum(dt.true_load() for dt in f.dts)
+    st_p = p.storage_kwh / max(p.storage_hours, 0.25)
+    dtb_p = p.dt_storage_kwh / 2.5
+    if p.dt_storage_kwh > 0:
+        over_train = np.array([(FC.evening_peaks(dt.true_load(), p.days)[:p.train_days] > dt.rating_kw).sum()
+                               for dt in f.dts])
+        k_ = n if p.dt_storage_n <= 0 else min(p.dt_storage_n, n)
+        has_dtb = np.zeros(n, bool)
+        has_dtb[np.argsort(-over_train, kind="stable")[:k_]] = True
+    else:
+        has_dtb = np.zeros(n, bool)
     sol = f.solar
     ptr = 0
     col = 0
@@ -355,6 +409,22 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
         # from the last hour's actual output (both are things a DISCOM sees)
         sol_fc = sol[base - STEPS_PER_DAY:base].copy()
         scale = 1.0
+        # shared battery: charged 06:00-15:00 only from solar the feeder does not need, then planned at
+        # noon against the forecast evening shortfall (the controller knows its own battery)
+        plan = np.zeros(W)
+        if p.storage_kwh > 0 and grid_kw is not None:
+            ch = slice(base + 24, base + SIM0)
+            surplus = np.maximum(sol[ch] - np.maximum(dem_all[ch] - grid_kw, 0), 0)
+            e_in = min(p.storage_kwh, float(np.minimum(surplus, st_p).sum() * DT))
+            short = np.maximum(fc["peak_factor"] * fc["dt_step"][:, base + SIM0:base + SIM1].sum(axis=0)
+                               - (grid_kw + sol_fc[SIM0:SIM1]), 0)
+            plan = _waterfill(short, e_in * p.storage_eff / DT, st_p)
+            chk = np.minimum(surplus, st_p)
+            st_charge_prof += chk * (e_in / max(float(chk.sum() * DT), 1e-9))
+            st_out_prof += plan
+            st_in += e_in
+            st_out += float(plan.sum() * DT)
+        dtb_soc = np.where(has_dtb, p.dt_storage_kwh, 0.0)   # recharged 09:00-15:00 from solar hours
         loads_day = [np.zeros(W + R_) for _ in range(n)]
         shifting = policy == "feeder" and p.shift_frac > 0 and grid_kw is not None
         if shifting:     # energy each home moves out of the evening into 15:00-18:00 (kWh)
@@ -366,7 +436,8 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
                 a_ = sol[t - 4:t].sum()
                 f_ = sol_fc[k - 4:k].sum()
                 scale = float(np.clip(a_ / f_, 0, 2)) if f_ > 1e-6 else 1.0
-            bud_fc = lambda kk: (None if grid_kw is None else grid_kw + scale * sol_fc[np.array(kk) - base])
+            bud_fc = lambda kk: (None if grid_kw is None else grid_kw + scale * sol_fc[np.array(kk) - base]
+                                 + plan[np.array(kk) - base - SIM0])
             if policy == "rotate" and grid_kw is not None and (k - SIM0) % block == 0:
                 kk = list(range(t, min(t + block, base + SIM1)))
                 need = fc["dt_step"][:, kk]
@@ -445,9 +516,15 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
                 dark_by_hour[(k - SIM0) // 4] += float(dm.sum())
                 trips[i] += tr
                 dt_load[i, col] = served.sum() + unm
+                if has_dtb[i] and k >= EVE0 and dtb_soc[i] > 0:
+                    # the transformer's own battery shaves its load to 95% of rating (it has its own meter)
+                    x = min(max(dt_load[i, col] - 0.95 * ratings[i], 0.0), dtb_p, dtb_soc[i] / DT)
+                    dt_load[i, col] -= x
+                    dtb_soc[i] -= x * DT
+                    dtb_used += x * DT
                 loads_day[i][k - SIM0] = dt_load[i, col]
-                tot += served.sum() + unm
-            bud_act = None if grid_kw is None else grid_kw + sol[t]
+                tot += dt_load[i, col]
+            bud_act = None if grid_kw is None else grid_kw + sol[t] + plan[k - SIM0]
             feeder_served.append(tot)
             feeder_budget.append(np.nan if bud_act is None else bud_act)
             solar_used += min(sol[t], tot) * DT
@@ -496,6 +573,13 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
             hs, ah = thermal(loads_day[i], ratings[i], amb)
             hot_peak[i] = max(hot_peak[i], hs.max())
             ageing_h += ah
+            lk, vv = lv_losses_and_voltage(loads_day[i], ratings[i])
+            loss_kwh += float(lk.sum() * DT)
+            loss_energy_kwh += float(loads_day[i].sum() * DT)
+            on = loads_day[i] > 1e-6
+            if on.any():
+                v_low = min(v_low, float(vv[on].min()))
+            v_low_min += float(((vv < 0.94) & on).sum() * 15)
     fs = np.array(feeder_served)
     fb = np.array(feeder_budget)
     out = _report(f, policy, unmet_basic, dark_min, trips, changes, dt_load, fs, fb, nd)
@@ -515,6 +599,16 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
         solar=dict(used_kwh_per_evening=float(solar_used / nd), produced_kwh_per_evening=float(solar_all / nd)),
         thermal=dict(peak_hot_spot_c=float(hot_peak.max()), dts_over_98c=int((hot_peak > 98).sum()),
                      ageing_eq_hours_per_evening=float(ageing_h / nd)),
+        lv=dict(losses_kwh_per_evening=float(loss_kwh / nd),
+                losses_pct_of_energy=float(100 * loss_kwh / max(loss_energy_kwh, 1e-9)),
+                lowest_voltage_pu=float(v_low), minutes_below_094_pu=float(v_low_min / nd),
+                note="modelled: assumed LV network fitted from a 3-phase load flow, 15:00-01:00, all transformers"),
+        storage=dict(substation_kwh=p.storage_kwh, charged_from_solar_kwh_per_evening=float(st_in / nd),
+                     discharged_kwh_per_evening=float(st_out / nd),
+                     transformer_batteries=int(has_dtb.sum()), transformer_battery_kwh=p.dt_storage_kwh,
+                     transformer_battery_used_kwh_per_evening=float(dtb_used / nd),
+                     charge_kw_0600_1500=[float(x / nd) for x in st_charge_prof],
+                     discharge_kw_1500_2300=[float(x / nd) for x in st_out_prof]),
     )
     return out
 
@@ -602,9 +696,18 @@ def compare(p: FeederParams | None = None, policies=None) -> dict:
         f.p = p
     test = range(p.train_days, p.days)
     dem = sum(dt.true_load() for dt in f.dts)
-    prof = lambda x: [float(np.mean([x[d * STEPS_PER_DAY + k] for d in test])) for k in range(SIM0 - 4, REL1)]
-    profile = dict(start="14:00", step_min=15, demand_kw=prof(dem), solar_kw=prof(f.solar),
+    prof = lambda x: [float(np.mean([x[d * STEPS_PER_DAY + k] for d in test])) for k in range(24, REL1)]
+    profile = dict(start="06:00", step_min=15, demand_kw=prof(dem), solar_kw=prof(f.solar),
                    grid_kw=None if p.budget_frac is None else p.budget_frac * fc["feeder_ref_peak"])
+    src = out.get("feeder") or next(iter(out.values()))
+    if p.storage_kwh > 0 and p.budget_frac is not None:
+        z = [0.0] * (REL1 - 24)
+        chg, dis = list(z), list(z)
+        for j, v in enumerate(src["storage"]["charge_kw_0600_1500"]):
+            chg[j] = v
+        for j, v in enumerate(src["storage"]["discharge_kw_1500_2300"]):
+            dis[SIM0 - 24 + j] = v
+        profile.update(battery_charge_kw=chg, battery_discharge_kw=dis)
     sol_day = f.solar[:p.days * STEPS_PER_DAY].reshape(p.days, STEPS_PER_DAY)
     return dict(params=dict(p.__dict__), labels=POLICY_LABEL, synthetic=True,
                 solar=dict(label=f.extra["solar_label"], plant_kwp=round(f.extra["solar_kwp"]),

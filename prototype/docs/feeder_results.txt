@@ -219,3 +219,41 @@ Six feeders together: 162 overloaded transformer-evenings out of 1680
   For scale: the meter contractor's fee for the feeder's 3100 meters is Rs 2,232,000 to 2,938,800 a year
   One 100 kVA DT at 150% for 3 hours at 38 C, after 8 hours at 70%: hot spot 111 C, 5.6 equivalent hours of life used (Rs 4).
   One 100 kVA DT at 150% for 3 hours at 38 C, if it had been at 150% for hours already: hot spot 126 C, 72.3 equivalent hours of life used (Rs 47).
+
+## Shared solar battery at the substation (charged 06:00-15:00 only from solar the feeder does not need, 2-hour, 90% round trip, discharged from the noon forecast). Dark minutes per home per evening
+  The battery-only line is rotating cuts plus the battery; FeederFlex line is fair sharing plus the battery.
+  power 80%, battery    0 kWh: battery only  25.3, battery + FeederFlex   3.6 (trips 0.80, homes dark >30 min 0.2%), battery gives back 0 kWh of 0 kWh charged
+  power 80%, battery  500 kWh: battery only   0.4, battery + FeederFlex   0.2 (trips 0.03, homes dark >30 min 0.0%), battery gives back 251 kWh of 500 kWh charged
+  power 80%, battery 1000 kWh: battery only   0.0, battery + FeederFlex   0.1 (trips 0.03, homes dark >30 min 0.0%), battery gives back 253 kWh of 1000 kWh charged
+  power 80%, battery 2000 kWh: battery only   0.0, battery + FeederFlex   0.1 (trips 0.03, homes dark >30 min 0.0%), battery gives back 253 kWh of 2000 kWh charged
+  power 60%, battery    0 kWh: battery only  77.6, battery + FeederFlex   9.5 (trips 2.78, homes dark >30 min 4.3%), battery gives back 0 kWh of 0 kWh charged
+  power 60%, battery  500 kWh: battery only  37.9, battery + FeederFlex   3.6 (trips 0.80, homes dark >30 min 0.3%), battery gives back 450 kWh of 500 kWh charged
+  power 60%, battery 1000 kWh: battery only   2.6, battery + FeederFlex   0.3 (trips 0.07, homes dark >30 min 0.0%), battery gives back 805 kWh of 1000 kWh charged
+  power 60%, battery 2000 kWh: battery only   0.0, battery + FeederFlex   0.1 (trips 0.03, homes dark >30 min 0.0%), battery gives back 830 kWh of 2000 kWh charged
+  power 45%, battery    0 kWh: battery only 119.6, battery + FeederFlex  16.9 (trips 5.95, homes dark >30 min 17.9%), battery gives back 0 kWh of 0 kWh charged
+  power 45%, battery  500 kWh: battery only  84.0, battery + FeederFlex   9.0 (trips 2.61, homes dark >30 min 3.8%), battery gives back 450 kWh of 500 kWh charged
+  power 45%, battery 1000 kWh: battery only  47.6, battery + FeederFlex   4.5 (trips 1.07, homes dark >30 min 0.5%), battery gives back 900 kWh of 1000 kWh charged
+  power 45%, battery 2000 kWh: battery only   0.0, battery + FeederFlex   0.1 (trips 0.03, homes dark >30 min 0.0%), battery gives back 1427 kWh of 2000 kWh charged
+  cost of 500 kWh: Rs 0.59-0.82 crore, Rs 19-34 per home a month after what moving solar into the evening earns (27-37 before)
+  cost of 1000 kWh: Rs 1.19-1.65 crore, Rs 38-67 per home a month after what moving solar into the evening earns (53-74 before)
+  cost of 2000 kWh: Rs 2.38-3.30 crore, Rs 75-135 per home a month after what moving solar into the evening earns (107-148 before)
+  same at 60% but a 4-hour battery (500 kWh, half the power): battery only 43.3, battery + FeederFlex 5.4
+  same at 60% but a 4-hour battery (1000 kWh, half the power): battery only 19.3, battery + FeederFlex 2.8
+  Battery size is set by the power short, not by homes: at 80% a 500 kWh 2-hour battery with plain rotating cuts is already near zero, so fair sharing adds little there. Fair sharing matters when the battery is smaller than the shortage (60% and 45%), and the battery does nothing for transformer overloads on hot evenings.
+
+## Batteries at the most-warned transformers, hot evening (no shortage), 20 kWh each, used only above 95% of rating
+  typical transformers, battery none: overload min battery only 33.2, battery + FeederFlex 8.6; lowest voltage 0.955 -> 0.964 pu
+  typical transformers, battery on 5 transformers: overload min battery only 8.6, battery + FeederFlex 3.2; lowest voltage 0.964 -> 0.964 pu
+  typical transformers, battery on all 20: overload min battery only 0.0, battery + FeederFlex 0.0; lowest voltage 0.969 -> 0.972 pu
+  older, heavily loaded, battery none: overload min battery only 760.7, battery + FeederFlex 12.9; lowest voltage 0.938 -> 0.966 pu
+  older, heavily loaded, battery on 5 transformers: overload min battery only 460.7, battery + FeederFlex 11.8; lowest voltage 0.947 -> 0.966 pu
+  older, heavily loaded, battery on all 20: overload min battery only 47.1, battery + FeederFlex 0.0; lowest voltage 0.955 -> 0.972 pu
+  A 20 kWh transformer battery costs about Rs 3 lakh, twice a new 100 kVA transformer (Rs 1.44 lakh), so for overload alone the warning plus limits is cheaper; transformer batteries pay only where a transformer cannot be replaced soon.
+
+## Wire losses and voltage on all 20 transformers and their low-voltage lines, 15:00-01:00 (modelled)
+  Fitted from the 3-phase load flow in lv_check.py (100 kVA, three 400 m overhead feeders, phases 40/33/27%), scaled to each transformer's rating; not measured.
+  hot evening, typical: none 134 kWh (2.56%), lowest 0.955 pu, 0.0 min below 0.94; feeder 133 kWh (2.55%), lowest 0.964 pu, 0.0 min below 0.94
+  hot evening, older transformers: none 152 kWh (2.90%), lowest 0.938 pu, 1.1 min below 0.94; feeder 138 kWh (2.70%), lowest 0.966 pu, 0.0 min below 0.94
+  power 60%: rotate 109 kWh (2.46%), lowest 0.955 pu, 0.0 min below 0.94; per_dt 99 kWh (2.17%), lowest 0.949 pu, 0.0 min below 0.94; feeder 101 kWh (2.19%), lowest 0.974 pu, 0.0 min below 0.94
+  power 60% + 1 MWh battery: rotate 133 kWh (2.55%), lowest 0.955 pu, 0.0 min below 0.94; per_dt 131 kWh (2.52%), lowest 0.965 pu, 0.0 min below 0.94; feeder 131 kWh (2.52%), lowest 0.967 pu, 0.0 min below 0.94
+  Losses rise with energy delivered: serving more homes in a shortage means more losses, not fewer. Peak shaving lowers loss per kWh only slightly here (I squared R at about 2.5%). A substation battery does not cut transformer or low-voltage losses; only load lowered at the transformer does.

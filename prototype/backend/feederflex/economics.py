@@ -162,3 +162,40 @@ def feeder_value(n_dt: int = 20, homes: int = 3100, overload_shares=(0.10, 0.25,
         note=("Share of failures caused by overload is not known (no source gives it); prevented share is an "
               "assumption. Costs exclude crew, transport, energy not sold and compensation."),
     )
+
+
+# ---- shared storage (sources: EVIDENCE.md rows 50 to 53) ----
+STORAGE_CAPEX_RS_PER_KWH = (11_900, 16_500)   # IEEFA Dec 2026 grid-scale all-in Rs 119 lakh/MWh; JVVNL distributed
+                                              # tender estimate Aug 2026 Rs 15,000/kWh; +10% assumed for a 2-hour battery
+STORAGE_LIFE_Y = 12                           # IEEFA model: 12-year life, 85-95% round trip
+STORAGE_WACC = 0.10                           # assumption
+STORAGE_OM_SHARE = 0.02                       # assumption: 2% of capex a year
+STORAGE_CYCLE_DAYS = 300                      # assumption: a full cycle on most days, not only short evenings
+EVENING_PRICE_RS = (4.0, 5.0)                 # exchange evening prices, Business Standard 3 Jun 2026
+SOLAR_COST_RS = (2.82, 3.10)                  # MSKVY 2.0 solar tariffs (EVIDENCE row 42)
+
+
+def storage_cost(kwh: float, homes: int = 3100, eff: float = 0.9, capex_rs_per_kwh=STORAGE_CAPEX_RS_PER_KWH) -> dict:
+    """Yearly cost of a shared battery for one feeder, as a range, less what it earns by moving the
+    plant's daytime solar into the evening instead of the DISCOM buying evening power."""
+    if kwh <= 0:
+        return dict(kwh=0)
+    crf = STORAGE_WACC / (1 - (1 + STORAGE_WACC) ** -STORAGE_LIFE_Y)
+    capex = [kwh * c for c in capex_rs_per_kwh]
+    yearly = [c * (crf + STORAGE_OM_SHARE) for c in capex]
+    moved = kwh * eff * STORAGE_CYCLE_DAYS
+    spread = (EVENING_PRICE_RS[0] - SOLAR_COST_RS[1], EVENING_PRICE_RS[1] - SOLAR_COST_RS[0])
+    earn = [moved * spread[0], moved * spread[1]]
+    net = [yearly[0] - earn[1], yearly[1] - earn[0]]
+    return dict(
+        kwh=kwh,
+        capex_rs=dict(low=round(capex[0]), high=round(capex[1])),
+        capex_per_home_rs=dict(low=round(capex[0] / homes), high=round(capex[1] / homes)),
+        yearly_cost_rs=dict(low=round(yearly[0]), high=round(yearly[1])),
+        yearly_earnings_rs=dict(low=round(earn[0]), high=round(earn[1])),
+        net_yearly_rs=dict(low=round(net[0]), high=round(net[1])),
+        net_per_home_per_month_rs=dict(low=round(net[0] / homes / 12), high=round(net[1] / homes / 12)),
+        gross_per_home_per_month_rs=dict(low=round(yearly[0] / homes / 12), high=round(yearly[1] / homes / 12)),
+        note=("Capex from Indian sources; life, cost of capital, upkeep and 300 cycles a year are assumptions. "
+              "Earnings assume the stored solar replaces evening purchases; no subsidy counted."),
+    )

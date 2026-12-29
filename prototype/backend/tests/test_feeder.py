@@ -265,3 +265,65 @@ def test_warned_transformers_are_the_ones_limited():
         cap = thr / fc["peak_factor"]
         binds = (fc["dt_step"][:, d * S + F.EVE0:d * S + F.EVE1] > cap[:, None]).any(axis=1)
         assert (binds == (fcp > thr)).all()
+
+
+def _avg_dark(p):
+    t = p["tiers"]
+    n = sum(v["homes"] for v in t.values())
+    return sum(v["total_dark_min"] * v["homes"] for v in t.values()) / n
+
+
+def test_shared_battery_charges_only_from_spare_solar_and_helps():
+    a = F.compare(F.FeederParams(budget_frac=0.6), policies=("rotate", "feeder"))["policies"]
+    b = F.compare(F.FeederParams(budget_frac=0.6, storage_kwh=500), policies=("rotate", "feeder"))
+    st = b["policies"]["feeder"]["storage"]
+    assert 0 < st["charged_from_solar_kwh_per_evening"] <= 500 + 1e-6
+    assert st["discharged_kwh_per_evening"] <= 0.9 * st["charged_from_solar_kwh_per_evening"] + 1e-6
+    for k in ("rotate", "feeder"):
+        assert _avg_dark(b["policies"][k]) < _avg_dark(a[k])
+    # fair sharing still adds a lot with a small battery
+    assert _avg_dark(b["policies"]["feeder"]) < 0.3 * _avg_dark(b["policies"]["rotate"])
+    pr = b["profile"]
+    assert len(pr["battery_charge_kw"]) == len(pr["demand_kw"]) == len(pr["battery_discharge_kw"])
+    # never charges more than the solar output at that time
+    assert all(c <= s + 1e-6 for c, s in zip(pr["battery_charge_kw"], pr["solar_kw"]))
+
+
+def test_no_battery_means_no_change():
+    a = F.compare(F.FeederParams(budget_frac=0.6), policies=("feeder",))["policies"]["feeder"]
+    b = F.compare(F.FeederParams(budget_frac=0.6, storage_kwh=0), policies=("feeder",))["policies"]["feeder"]
+    assert _avg_dark(a) == _avg_dark(b)
+    assert b["storage"]["discharged_kwh_per_evening"] == 0
+
+
+def test_lv_curve_matches_load_flow_points():
+    loss, v = F.lv_losses_and_voltage(np.array([0.0, 47.5, 95.0]), 95.0)
+    assert loss[0] == 0
+    assert 0.02 < loss[2] / 95 < 0.06          # 2 to 6% losses at rated load
+    assert 0.95 < v[2] < 0.98 and v[1] > v[2]
+    # a 200 kVA transformer at its rating has the same per-unit voltage and loss share
+    l2, v2 = F.lv_losses_and_voltage(np.array([190.0]), 190.0)
+    assert abs(v2[0] - v[2]) < 1e-9 and abs(l2[0] / 190 - loss[2] / 95) < 1e-9
+
+
+def test_losses_and_voltage_reported_for_every_policy(res60):
+    for p in res60["policies"].values():
+        lv = p["lv"]
+        assert 0 < lv["losses_pct_of_energy"] < 10
+        assert 0.85 < lv["lowest_voltage_pu"] <= 1.05
+
+
+def test_transformer_battery_cuts_overload_on_older_transformers():
+    a = F.compare(F.FeederParams(budget_frac=None, rating_margin=(0.85, 1.0)), policies=("none",))["policies"]["none"]
+    b = F.compare(F.FeederParams(budget_frac=None, rating_margin=(0.85, 1.0), dt_storage_kwh=20),
+                  policies=("none",))["policies"]["none"]
+    assert b["dt_overload_min"] < 0.2 * a["dt_overload_min"]
+    assert b["storage"]["transformer_batteries"] == 20
+
+
+def test_feeder_api_storage():
+    c = TestClient(app)
+    r = c.get("/api/feeder", params=dict(budget_pct=80, storage_kwh=500)).json()
+    assert r["storage_cost"]["kwh"] == 500 and r["storage_cost"]["capex_rs"]["low"] > 0
+    assert "battery_discharge_kw" in r["profile"]
+    assert c.get("/api/feeder", params=dict(storage_kwh=99999)).status_code == 422

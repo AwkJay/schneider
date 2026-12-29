@@ -216,3 +216,57 @@ if __name__ == "__main__":
               f" load {x['none']['dt_peak_load_pct']:.0f}% -> {x['feeder']['dt_peak_load_pct']:.0f}%")
     rn["policies"]["none"]["homes"] = rn["homes"]
     money(rn["policies"]["none"], rn["policies"]["feeder"])
+
+    print("\n## Shared solar battery at the substation (charged 06:00-15:00 only from solar the feeder does not need,"
+          " 2-hour, 90% round trip, discharged from the noon forecast). Dark minutes per home per evening")
+    print("  The battery-only line is rotating cuts plus the battery; FeederFlex line is fair sharing plus the battery.")
+    from feederflex import economics as E
+    for b in (0.8, 0.6, 0.45):
+        for e in (0, 500, 1000, 2000):
+            x = F.compare(F.FeederParams(budget_frac=b, storage_kwh=e), policies=("rotate", "feeder"))["policies"]
+            ro, ff = x["rotate"], x["feeder"]
+            print(f"  power {int(b * 100)}%, battery {e:4d} kWh: battery only {_avg(ro, 'total_dark_min'):5.1f},"
+                  f" battery + FeederFlex {_avg(ff, 'total_dark_min'):5.1f} (trips {_avg(ff, 'trips_per_evening'):.2f},"
+                  f" homes dark >30 min {ff['homes_dark_over_30_min_pct']:.1f}%), battery gives back"
+                  f" {ff['storage']['discharged_kwh_per_evening']:.0f} kWh of {ff['storage']['charged_from_solar_kwh_per_evening']:.0f} kWh charged")
+    for e in (500, 1000, 2000):
+        c = E.storage_cost(e)
+        print(f"  cost of {e} kWh: Rs {c['capex_rs']['low'] / 1e7:.2f}-{c['capex_rs']['high'] / 1e7:.2f} crore, Rs"
+              f" {c['net_per_home_per_month_rs']['low']}-{c['net_per_home_per_month_rs']['high']} per home a month after"
+              f" what moving solar into the evening earns ({c['gross_per_home_per_month_rs']['low']}-"
+              f"{c['gross_per_home_per_month_rs']['high']} before)")
+    for e in (500, 1000):
+        x = F.compare(F.FeederParams(budget_frac=0.6, storage_kwh=e, storage_hours=4), policies=("rotate", "feeder"))["policies"]
+        print(f"  same at 60% but a 4-hour battery ({e} kWh, half the power): battery only {_avg(x['rotate'], 'total_dark_min'):.1f},"
+              f" battery + FeederFlex {_avg(x['feeder'], 'total_dark_min'):.1f}")
+    print("  Battery size is set by the power short, not by homes: at 80% a 500 kWh 2-hour battery with plain rotating"
+          " cuts is already near zero, so fair sharing adds little there. Fair sharing matters when the battery is"
+          " smaller than the shortage (60% and 45%), and the battery does nothing for transformer overloads on hot evenings.")
+
+    print("\n## Batteries at the most-warned transformers, hot evening (no shortage), 20 kWh each, used only above 95% of rating")
+    for label, m in (("typical transformers", (1.0, 1.2)), ("older, heavily loaded", (0.85, 1.0))):
+        for e, nn in ((0, 0), (20, 5), (20, 0)):
+            x = F.compare(F.FeederParams(budget_frac=None, rating_margin=m, dt_storage_kwh=e, dt_storage_n=nn))["policies"]
+            no, ff = x["none"], x["feeder"]
+            where = "none" if e == 0 else (f"on {nn} transformers" if nn else "on all 20")
+            print(f"  {label}, battery {where}: overload min battery only {no['dt_overload_min']:.1f},"
+                  f" battery + FeederFlex {ff['dt_overload_min']:.1f}; lowest voltage {no['lv']['lowest_voltage_pu']:.3f}"
+                  f" -> {ff['lv']['lowest_voltage_pu']:.3f} pu")
+    print("  A 20 kWh transformer battery costs about Rs 3 lakh, twice a new 100 kVA transformer (Rs 1.44 lakh), so"
+          " for overload alone the warning plus limits is cheaper; transformer batteries pay only where a"
+          " transformer cannot be replaced soon.")
+
+    print("\n## Wire losses and voltage on all 20 transformers and their low-voltage lines, 15:00-01:00 (modelled)")
+    print("  Fitted from the 3-phase load flow in lv_check.py (100 kVA, three 400 m overhead feeders, phases 40/33/27%),"
+          " scaled to each transformer's rating; not measured.")
+    for label, kw in (("hot evening, typical", dict(budget_frac=None)),
+                      ("hot evening, older transformers", dict(budget_frac=None, rating_margin=(0.85, 1.0))),
+                      ("power 60%", dict(budget_frac=0.6)), ("power 60% + 1 MWh battery", dict(budget_frac=0.6, storage_kwh=1000))):
+        x = F.compare(F.FeederParams(**kw))["policies"]
+        print(f"  {label}: " + "; ".join(
+            f"{k} {v['lv']['losses_kwh_per_evening']:.0f} kWh ({v['lv']['losses_pct_of_energy']:.2f}%), lowest"
+            f" {v['lv']['lowest_voltage_pu']:.3f} pu, {v['lv']['minutes_below_094_pu']:.1f} min below 0.94"
+            for k, v in x.items()))
+    print("  Losses rise with energy delivered: serving more homes in a shortage means more losses, not fewer. Peak"
+          " shaving lowers loss per kWh only slightly here (I squared R at about 2.5%). A substation battery does not"
+          " cut transformer or low-voltage losses; only load lowered at the transformer does.")
