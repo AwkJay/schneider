@@ -44,7 +44,7 @@ export default function Feeder() {
     api.feeder('budget_pct=80').then((x) => setTwo((t) => ({ ...t, short: x }))).catch(() => {})
     api.feeder('budget_pct=60&storage_kwh=500').then((x) => setTwo((t) => ({ ...t, bat: x }))).catch(() => {})
   }, [])
-  const q = new URLSearchParams({ budget_pct: String(o.budget), response: String(o.response), reconnect_min: String(o.reconnect), cut_minutes: String(o.cut), lifeline_w: String(o.lifeline), coverage_pct: String(o.coverage), solar_pct: String(o.solar), solar_month: o.june ? 'jun' : 'apr', shift_pct: String(o.shift), enrol_pct: String(o.enrol), ratings: o.older ? 'older' : 'typical', storage_kwh: String(o.storage) }).toString()
+  const q = new URLSearchParams({ budget_pct: String(o.budget), response: String(o.response), reconnect_min: String(o.reconnect), cut_minutes: String(o.cut), lifeline_w: String(o.lifeline), coverage_pct: String(o.coverage), solar_pct: String(o.solar), solar_month: o.june ? 'jun' : 'apr', shift_pct: String(o.shift), enrol_pct: String(o.enrol), ratings: o.older ? 'older' : 'typical', storage_kwh: String(o.budget > 0 ? o.storage : 0) }).toString()
   useEffect(() => {
     let live = true
     api.feeder(q).then((x) => { if (live) { setGot({ q, r: x }); setLast(x) } }).catch((e) => { if (live) setGot({ q, err: String(e) }) })
