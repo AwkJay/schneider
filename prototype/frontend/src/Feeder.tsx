@@ -56,6 +56,7 @@ export default function Feeder() {
   const shown: Any = r?.params ?? {}
   const pols: string[] = r ? Object.keys(r.policies) : []
   const shortage = shown.budget_frac != null
+  const polName = (p: string) => (p === 'rotate' && shown.storage_kwh > 0 ? 'Rotating cuts + battery' : FPOL_SHORT[p])
   const base = r?.policies?.[shortage ? 'rotate' : 'none']
   const ff = r?.policies?.feeder
   const w = r?.warning
@@ -103,7 +104,7 @@ export default function Feeder() {
         <div className="note" style={{ marginTop: 4 }}>
           At 12:00 FeederFlex forecasts each transformer's evening peak from home smart-meter readings and the weather,
           and warns which will overload. Tonight it sets a limit on homes' meters instead of switching whole
-          transformers off: every limit includes the same {shown.lifeline_kw ? Math.round(shown.lifeline_kw * 1000) : 300} W lifeline (lights, fans, phone charging) and heavy
+          transformers off: every limit includes the same lifeline, up to {shown.lifeline_kw ? Math.round(shown.lifeline_kw * 1000) : 300} W (lights, fans, phone charging) and heavy
           appliances wait. All {r?.homes ? r.homes.toLocaleString('en-IN') : ''} homes, their loads and the weather are simulated.
         </div>
         {(two.hot || two.short) && (
@@ -112,15 +113,15 @@ export default function Feeder() {
               sub="per evening, 20 transformers added up; no control, then FeederFlex" cls="ok" />}
             {two.hot && <Kpi label="Hot evening: noon warning on unseen days" value={`${two.hot.warning.model.caught} of ${two.hot.warning.overloads}`}
               sub={`overloads caught (${two.hot.warning.model.false_alarms} false); yesterday x weather ${two.hot.warning.yesterday_weather.caught} (${two.hot.warning.yesterday_weather.false_alarms} false)`} />}
-            {two.short && <Kpi label="Short evening (8 units for 10 needed): dark per home" value={`${fmt(avg(two.short.policies.rotate, 'total_dark_min'))} → ${fmt(avg(two.short.policies.feeder, 'total_dark_min'), 1)} min`}
+            {two.short && <Kpi label="Mild shortage (80% of the evening peak): dark per home" value={`${fmt(avg(two.short.policies.rotate, 'total_dark_min'))} → ${fmt(avg(two.short.policies.feeder, 'total_dark_min'), 1)} min`}
               sub="rotating cuts, then FeederFlex" cls="ok" />}
-            {two.bat && <Kpi label="Deep shortage (6 for 10) + 500 kWh solar battery: dark per home" value={`${fmt(avg(two.bat.policies.rotate, 'total_dark_min'))} → ${fmt(avg(two.bat.policies.feeder, 'total_dark_min'), 1)} min`}
+            {two.bat && <Kpi label="Deep shortage (60%, stress test) + 500 kWh solar battery: dark per home" value={`${fmt(avg(two.bat.policies.rotate, 'total_dark_min'))} → ${fmt(avg(two.bat.policies.feeder, 'total_dark_min'), 1)} min`}
               sub="battery with rotating cuts, then battery + FeederFlex" cls="ok" />}
           </div>
         )}
         <div style={{ marginTop: 8 }}>
           <Chips label="Explore tonight" value={o.budget}
-            opts={[[0, 'Hot evening, enough power (common)'], [80, 'Short evening: 8 units for 10 needed'], [60, 'Stress test: 6 for 10'], [45, '4.5 for 10']]} on={(v) => setO({ ...o, budget: v })} />
+            opts={[[0, 'Hot evening, enough power (common)'], [80, 'Mild shortage: 80% of the peak'], [60, 'Deep shortage: 60% (stress test)'], [45, 'Very deep: 45%']]} on={(v) => setO({ ...o, budget: v })} />
           {o.budget > 0 && <Chips label="Shared battery at the substation, charged only from solar" value={o.storage}
             opts={[[0, 'None'], [500, '500 kWh'], [1000, '1 MWh'], [2000, '2 MWh']]} on={(v) => setO({ ...o, storage: v })} />}
         </div>
@@ -130,7 +131,7 @@ export default function Feeder() {
         <>
           <div className="grid g4">
             {shortage ? <>
-              <Kpi label="Dark per home: rotating cuts, then FeederFlex" value={`${fmt(avg(base, 'total_dark_min'))} → ${fmt(avg(ff, 'total_dark_min'), 1)} min`}
+              <Kpi label="Dark per home: rotating cuts, then FeederFlex" value={`${fmt(avg(base, 'total_dark_min'), avg(base, 'total_dark_min') < 10 ? 1 : 0)} → ${fmt(avg(ff, 'total_dark_min'), 1)} min`}
                 sub={`per evening; FeederFlex poorest ${fmt(ff.tiers[TIERS[0]].total_dark_min, 1)}, richest ${fmt(ff.tiers[TIERS[3]].total_dark_min, 1)}`} cls="ok" />
               <Kpi label={`Medical-device homes (${ff.exempt_homes})`} value={`${fmt(base.exempt_homes_dark_min)} → ${fmt(ff.exempt_homes_dark_min)} min`}
                 sub="dark per evening; their meters are never limited" cls="ok" />
@@ -242,7 +243,7 @@ export default function Feeder() {
                     <XAxis dataKey="tier" /><YAxis unit=" min" width={60} tickFormatter={tick} allowDecimals />
                     <Tooltip formatter={(v: Any) => `${Number(v).toFixed(1)} min`} />
                     <Legend />
-                    {pols.map((p) => <Bar key={p} dataKey={p} name={FPOL_SHORT[p]} fill={FPOL_COLOR[p]} isAnimationActive={false} />)}
+                    {pols.map((p) => <Bar key={p} dataKey={p} name={polName(p)} fill={FPOL_COLOR[p]} isAnimationActive={false} />)}
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -255,7 +256,7 @@ export default function Feeder() {
                     <CartesianGrid stroke="#e6e9ee" vertical={false} />
                     <XAxis dataKey="area" tickFormatter={(a: string) => a.split(' ')[0]} /><YAxis unit=" min" width={60} tickFormatter={tick} />
                     <Tooltip formatter={(v: Any) => `${Number(v).toFixed(1)} min`} />
-                    {pols.map((p) => <Bar key={p} dataKey={p} name={FPOL_SHORT[p]} fill={FPOL_COLOR[p]} isAnimationActive={false} />)}
+                    {pols.map((p) => <Bar key={p} dataKey={p} name={polName(p)} fill={FPOL_COLOR[p]} isAnimationActive={false} />)}
                   </BarChart>
                 </ResponsiveContainer>
               </div>
@@ -267,7 +268,7 @@ export default function Feeder() {
               <div className="card">
                 <h2>Shared solar battery: {fmt(o.storage)} kWh at the substation</h2>
                 <div className="note">
-                  Charged 06:00 to 15:00 only from solar the feeder does not need ({fmt(ff.storage.charged_from_solar_kwh_per_evening)} kWh a day),
+                  Charged 06:00 to 15:00 only from solar above what the homes use then ({fmt(ff.storage.charged_from_solar_kwh_per_evening)} kWh a day),
                   then discharged where the noon forecast shows the evening shortfall ({fmt(ff.storage.discharged_kwh_per_evening)} kWh used an evening).
                   Dark minutes per home: rotating cuts with this battery {fmt(avg(base, 'total_dark_min'), 1)}, FeederFlex with it {fmt(avg(ff, 'total_dark_min'), 1)}.
                   Fair sharing matters when the battery is smaller than the shortage; with a battery big enough for the shortage, rotating cuts also get close to zero.
@@ -309,7 +310,7 @@ export default function Feeder() {
                 <tbody>
                   {pols.map((p) => (
                     <tr key={p}>
-                      <td>{FPOL_SHORT[p]}</td>
+                      <td>{polName(p)}</td>
                       <td className="r">{fmt(avg(r.policies[p], 'total_dark_min'), 1)}</td>
                       <td className="r">{fmt(r.policies[p].tiers[TIERS[0]].dark_min, 1)}</td>
                       <td className="r">{fmt(avg(r.policies[p], 'trips_per_evening'), 1)}</td>

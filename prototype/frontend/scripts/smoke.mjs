@@ -35,7 +35,7 @@ await check('warning quality next to tiles', 'How good is the noon warning')
 await check('heat and rupees card', 'Transformer heat and what it is worth')
 await check('notices English, hot evening', 'your transformer may overload tonight')
 click('मराठी'); await check('notices Marathi', 'संध्याकाळ योजना')
-click('Stress test: 6 for 10'); await check('shortage mode', 'Dark per home: rotating cuts, then FeederFlex', 90000)
+click('Deep shortage: 60% (stress test)'); await check('shortage mode', 'Dark per home: rotating cuts, then FeederFlex', 90000)
 await check('medical homes KPI', 'Medical-device homes')
 await check('after 11 pm card', 'After 11 pm')
 click('June, cloudy'); await check('june option shows update note', 'Updating for the new settings', 5000) // can miss when the answer is already cached
