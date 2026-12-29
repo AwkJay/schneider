@@ -252,7 +252,8 @@ if os.path.isdir(DIST):
 
     @app.get("/{path:path}")
     def spa(path: str):
-        f = os.path.join(DIST, path)
-        if path and os.path.isfile(f) and ".." not in path:
+        root = os.path.realpath(DIST)
+        f = os.path.realpath(os.path.join(root, path))
+        if path and os.path.commonpath([root, f]) == root and os.path.isfile(f):
             return FileResponse(f)
         return FileResponse(os.path.join(DIST, "index.html"))

@@ -71,3 +71,4 @@ button.btn.chip.on { background: var(--ink); color: #fff; border-color: var(--in
 .tile.tw span { color: var(--red); }
 .notices .nt { border-left: 3px solid var(--grey); padding: 4px 0 4px 10px; margin-top: 8px; font-size: 13px; }
 .notices .nt small { color: var(--grey); display: block; font-weight: 600; }
+details.card > summary { cursor: pointer; list-style: revert; }

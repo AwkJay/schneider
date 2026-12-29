@@ -23,6 +23,17 @@ export default function Household({ step, fault }: { step: number; fault: boolea
   })
   return (
     <div className="grid" style={{ justifyItems: 'center' }}>
+      <div style={{ maxWidth: 560, width: '100%' }}>
+        <div className="note" style={{ marginBottom: 6 }}>
+          FeederFlex (whole feeder): the messages a home gets on a hot evening and on a short evening.
+        </div>
+        <FeederNotices key={lang} initial={lang} />
+      </div>
+      <h2 style={{ marginTop: 16 }}>Co-op battery scenario (one transformer, 150 homes)</h2>
+      <div className="note" style={{ maxWidth: 560 }}>
+        The older part of the app: a shared battery on one transformer. Its fee and its 95% basic-load rule belong to
+        that scenario, not to the whole-feeder FeederFlex.
+      </div>
       <div className="row">
         <label className="f">House number (0 to 149)
           <input type="number" min={0} max={149} value={id} onChange={(e) => setId(Math.min(149, Math.max(0, +e.target.value || 0)))} />
@@ -94,12 +105,6 @@ export default function Household({ step, fault }: { step: number; fault: boolea
             <div className="note">{L('simNote')}</div>
           </div>
         )}
-      </div>
-      <div style={{ maxWidth: 520, margin: '16px auto 0' }}>
-        <div className="note" style={{ marginBottom: 6 }}>
-          With the whole-feeder layer, a home also gets these messages on a shortage evening:
-        </div>
-        <FeederNotices key={lang} initial={lang} />
       </div>
     </div>
   )

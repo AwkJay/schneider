@@ -10,7 +10,7 @@ const TABS = [
   ['feeder', 'Whole feeder (DISCOM)'],
   ['discom', 'One transformer'],
   ['operator', 'Co-op operator'],
-  ['household', 'Household app'],
+  ['household', 'Household messages'],
   ['compare', 'Compare'],
 ] as const
 

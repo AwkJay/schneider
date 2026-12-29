@@ -45,7 +45,7 @@ def test_controller_never_reads_hidden_basic_share(monkeypatch):
     fc = FC.make_forecasts(f, frozen_from=f.p.train_days)
     sent = []
 
-    def stub(L, b, cap, state, rng, response, dark_frac):
+    def stub(L, b, cap, state, rng, response, dark_frac, spike=1.0):
         sent.append(cap.copy())
         z = np.zeros_like(L)
         return np.minimum(L, cap), z, z, np.zeros(L.shape, int)
@@ -95,6 +95,8 @@ def test_overload_only_case_warning_feeds_caps():
     r = F.compare(F.FeederParams(budget_frac=None))
     none, fed = r["policies"]["none"], r["policies"]["feeder"]
     assert none["dt_overload_min"] > 0
+    # warned DTs are held under (1 - e) x rating, but only warned ones: missed overloads stay
+    # (33 -> 12 on seed 7, 25 -> 6 to 65 -> 54 on other seeds), so the bound is loose on purpose
     assert fed["dt_overload_min"] < 0.6 * none["dt_overload_min"]
     assert max(fed["tiers"][t]["total_dark_min"] for t in T) < 1.0
 
@@ -194,13 +196,14 @@ def test_moving_heavy_load_into_solar_hours_helps():
     assert r["deferred_flex_kwh_per_evening"] < base["deferred_flex_kwh_per_evening"]
 
 
-def test_staged_release_keeps_transformers_under_rating(res60):
+def test_staged_release_keeps_transformers_near_rating(res60):
+    # the release uses forecasts only, so a few transformer-minutes over rating remain
     fed = res60["policies"]["feeder"]["after23"]
     rot = res60["policies"]["rotate"]["after23"]
-    assert fed["release"] == "staged" and fed["dt_overload_min"] == 0
-    assert rot["dt_overload_min"] > 0
     inst = F.compare(F.FeederParams(budget_frac=0.6, release="instant"), policies=("feeder",))
-    assert inst["policies"]["feeder"]["after23"]["dt_overload_min"] > 0
+    ins = inst["policies"]["feeder"]["after23"]["dt_overload_min"]
+    assert fed["release"] == "staged" and fed["dt_overload_min"] < 0.1 * ins
+    assert rot["dt_overload_min"] > fed["dt_overload_min"]
 
 
 def test_medical_register_homes_never_dark_under_limits(res60):
@@ -226,3 +229,25 @@ def test_feeder_value_ranges():
     rows = v["saving_per_feeder_per_year_rs"]
     assert rows[0]["low"] < rows[-1]["high"]
     assert v["ageing_cost_rs_per_equivalent_hour"] == pytest.approx(143782 / (25 * 8760), rel=0.01)
+
+
+def test_staged_release_uses_forecast_not_live_load(monkeypatch):
+    """The release after 23:00 may use only the forecast: changing the actual load after 23:00
+    must not change how much returning load each transformer is allowed (only the outcome)."""
+    p = F.FeederParams(budget_frac=0.6, n_dt=4)
+    f = F.build_feeder(p)
+    fc = FC.make_forecasts(f)
+    a = F.simulate(f, "feeder", fc)
+    for d in range(p.train_days, p.days):
+        t0 = d * F.STEPS_PER_DAY + F.SIM1
+        for dt in f.dts:
+            dt.load[t0:t0 + (F.REL1 - F.SIM1)] *= 1.5
+    b = F.simulate(f, "feeder", fc)
+    assert abs(a["after23"]["still_waiting_kwh_at_01"] - b["after23"]["still_waiting_kwh_at_01"]) < 1e-6
+
+
+def test_short_peaks_inside_15_minutes_cause_more_trips():
+    base = F.compare(F.FeederParams(budget_frac=0.6, n_dt=4), policies=("feeder",))["policies"]["feeder"]
+    spk = F.compare(F.FeederParams(budget_frac=0.6, n_dt=4, peak_ratio=1.5), policies=("feeder",))["policies"]["feeder"]
+    tr = lambda r: sum(v["trips_per_evening"] * v["homes"] for v in r["tiers"].values())
+    assert tr(spk) > tr(base)

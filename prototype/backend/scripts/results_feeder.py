@@ -127,6 +127,8 @@ if __name__ == "__main__":
         ("10% unmetered, feeder meter", dict(unmetered_frac=0.1)),
         ("10% unmetered, DT audit", dict(unmetered_frac=0.1, audit="dt")),
         ("curved heat effect", dict(heat_shape="curved")),
+        ("short peaks inside 15 min x1.3", dict(peak_ratio=1.3)),
+        ("short peaks inside 15 min x1.6", dict(peak_ratio=1.6)),
     ])
     block("Other random feeders, budget 60%", [(f"seed {s}", dict(seed=s)) for s in (8, 9, 10)])
     rn = F.compare(F.FeederParams(budget_frac=None))
@@ -139,7 +141,17 @@ if __name__ == "__main__":
         ("no budget, 75% meters, DT audit", dict(budget_frac=None, coverage=0.75, audit="dt")),
         ("no budget, 10% unmetered", dict(budget_frac=None, unmetered_frac=0.1)),
         ("no budget, 10% unmet., DT audit", dict(budget_frac=None, unmetered_frac=0.1, audit="dt")),
+        ("heavily loaded DTs (0.85-1.0)", dict(budget_frac=None, rating_margin=(0.85, 1.0))),
+        ("overloaded DTs (0.7-0.9)", dict(budget_frac=None, rating_margin=(0.7, 0.9))),
     ])
+    print("  Heavily loaded / overloaded: transformer ratings set at 0.85-1.0 or 0.7-0.9 times the typical evening peak"
+          " (instead of 1.0-1.2), so overloads are frequent and larger.")
+    for label, m in (("heavily loaded", (0.85, 1.0)), ("overloaded", (0.7, 0.9))):
+        x = F.compare(F.FeederParams(budget_frac=None, rating_margin=m))
+        a, b = (x["policies"][k]["thermal"]["ageing_eq_hours_per_evening"] for k in ("none", "feeder"))
+        w = x["warning"]
+        print(f"  {label}: warning caught {w['model']['caught']} of {w['overloads']} ({w['model']['false_alarms']} false);"
+              f" insulation ageing {a:.1f} -> {b:.1f} equivalent hours per evening for all 20 DTs")
     print("\n## Noon overload warning (12:00 for 18:00-23:00), scored on the 14 test days only. caught/false alarms")
     keys = ("model", "yesterday", "yesterday_weather", "no_weather")
     tot = {k: dict(caught=0, false_alarms=0, missed=0) for k in keys}

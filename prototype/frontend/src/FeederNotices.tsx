@@ -2,12 +2,16 @@ import { useState } from 'react'
 import type { Lang } from './i18n'
 import { num, t } from './i18n'
 
-/** What a home is told: noon message, a meter trip, 11 pm release, medical register (English and Marathi). */
-export default function FeederNotices({ watts = 300, initial = 'en' }: { watts?: number; initial?: Lang }) {
+/** What a home is told: noon message (short evening or transformer overload), a meter trip, 11 pm release,
+ *  medical register, helpline (English and Marathi). Draft text; the register process is a proposal. */
+export default function FeederNotices({ watts = 300, initial = 'en', mode }: {
+  watts?: number; initial?: Lang; mode?: 'shortage' | 'overload'
+}) {
   const [lang, setLang] = useState<Lang>(initial)
   const L = (k: string, v?: Record<string, string | number>) => t(lang, k, v)
   const items: [string, string][] = [
-    ['fdNoonLabel', L('fdNoon', { w: num(lang, watts) })],
+    ...(mode !== 'overload' ? [['fdNoonLabel', L('fdNoon', { w: num(lang, watts) })] as [string, string]] : []),
+    ...(mode !== 'shortage' ? [['fdNoonDtLabel', L('fdNoonDt', { w: num(lang, watts) })] as [string, string]] : []),
     ['fdTripLabel', L('fdTrip')],
     ['fdReleaseLabel', L('fdRelease')],
     ['fdMedicalLabel', L('fdMedical')],

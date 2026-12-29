@@ -79,6 +79,7 @@ class FeederParams:
     solar_frac: float = 1.0             # substation solar plant, kWp per kW of typical evening feeder peak
     solar_start: str = "2020-04-15"     # PVGIS hourly output for Nashik 2020 from this date (real weather)
     intraday: bool = True               # re-scale the solar forecast every hour from the last hour
+    peak_ratio: float = 1.0             # highest draw inside 15 min / 15-min mean, seen by the limiter (1 = mean only)
     release: str = "staged"             # after 23:00: "staged" (returning load held under DT ratings) or "instant"
     return_frac: float = 0.6            # share of deferred flexible energy that comes back after release
     shift_frac: float = 0.0             # FeederFlex only: share of each home's flexible 18:00-23:00 energy
@@ -174,7 +175,9 @@ def build_feeder(p: FeederParams) -> Feeder:
         d.rating_kw = float(np.median(pk) * rng.uniform(*p.rating_margin))
     ref = float(np.median(FC.evening_peaks(sum(d.true_load() for d in dts), p.days)[:p.train_days]))
     csv = find_solar_csv()
-    if p.solar_frac > 0 and csv:
+    if p.solar_frac > 0 and not csv:
+        raise FileNotFoundError("solar_nashik_pvgis.csv not found (data/ folder); set solar_frac=0 to run without solar")
+    if p.solar_frac > 0:
         per_kwp = load_public_solar(csv, days, start=p.solar_start)
         f.extra["solar_label"] = f"PVGIS hourly, Nashik, from {p.solar_start} (real weather), {os.path.basename(csv)}"
     else:
@@ -230,15 +233,17 @@ def caps_for_budget(L, lifeline, budget, iters=30):
     return np.maximum(lo, base)
 
 
-def meter_step(L, b, cap, state, rng, response, dark_frac):
+def meter_step(L, b, cap, state, rng, response, dark_frac, spike=1.0):
     """One 15-minute step of real meters under per-home limits `cap`.
     state: dict of per-home arrays 'compliant' (bool) and 'locked' (steps of lockout left).
+    spike: highest draw inside the 15 minutes as a multiple of the 15-minute mean (start-up
+    of fridges, coolers and pumps); a real limiter acts on that, not on the mean.
     Returns served kW, basic kW served, dark minutes, trips (count)."""
     comp, locked = state["compliant"], state["locked"]
     served = np.where(L > cap, np.minimum(L, cap), L)
     # a compliant home keeps its draw under the cap by switching heavy load off; it still
     # trips if its basic load alone is above the cap
-    over = np.where(comp, b > cap, L > cap)
+    over = np.where(comp, b * spike > cap, L * spike > cap)
     is_locked = locked > 0
     trip = over & ~is_locked
     responds = trip & (comp | (rng.random(L.shape) < response))
@@ -287,8 +292,8 @@ def thermal(load_kw, rating_kw, amb_c, x=0.8, y=1.6, R=6.0, top_rise=35.0, hs_gr
 def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
     """Run the test days from 15:00 to 01:00 under one policy. The shortage window is
     15:00-23:00: the feeder gets a fixed grid allocation plus whatever the substation solar
-    plant produces. After 23:00 the shortage ends, limits are lifted (all at once, or in
-    four waves 15 minutes apart for FeederFlex) and part of the deferred load comes back.
+    plant produces. After 23:00 the shortage ends, limits are lifted (all at once, or step by
+    step from the forecast for FeederFlex) and part of the deferred load comes back.
     fc: forecasts from forecast.make_forecasts (computed once and shared between policies)."""
     if policy not in POLICIES:
         raise ValueError(policy)
@@ -402,7 +407,8 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
                     dm = np.where(L > 1e-9, 15.0, 0.0)
                     unm = 0.0
                 elif capping and np.isfinite(caps[i]).any():
-                    served, basic, dm, tr = meter_step(L, b, caps[i], state[i], rng, p.response, p.reconnect_min / 15)
+                    served, basic, dm, tr = meter_step(L, b, caps[i], state[i], rng, p.response, p.reconnect_min / 15,
+                                                        spike=1.0 if p.peak_ratio <= 1 else p.peak_ratio * rng.lognormal(0, 0.15, L.shape))
                 else:
                     served, basic, dm = L, b, np.zeros_like(L)
                 if capping:
@@ -426,8 +432,9 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
             col += 1
         # ---- after 23:00: the shortage ends and part of the deferred load comes back.
         # "instant": every limit lifts at 23:00 and the returning load arrives over the next hour
-        # (heavy appliances switched back on). "staged" (FeederFlex): limits relax step by step so
-        # each transformer stays under its rating; returning load waits its turn.
+        # (heavy appliances switched back on). "staged" (FeederFlex): every 15 minutes limits are
+        # raised only as far as the transformer's forecast load leaves room under its rating;
+        # returning load waits its turn. The actual load can still go over if the forecast is low.
         staged = policy == "feeder" and p.release == "staged"
         rb_w = np.array([0.4, 0.3, 0.2, 0.1])
         want = np.zeros((n, R_ + 4))                     # kW of returning load wanted per DT and step
@@ -444,7 +451,9 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
                 basek = dt.load[t].sum() + dt.unmetered[t]
                 q = want[i, r] + carry[i]
                 if staged:
-                    room = max(ratings[i] * (1 - fc["train_error"]) - basek, 0.0)
+                    # the controller does not see the live load: it uses the noon forecast of this
+                    # transformer at this step (as for the evening limits), so it can still be wrong
+                    room = max(ratings[i] * (1 - fc["train_error"]) - fc["dt_step"][i, t], 0.0)
                     got = min(q, room)
                 else:
                     got = q

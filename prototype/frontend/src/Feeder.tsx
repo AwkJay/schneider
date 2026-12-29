@@ -32,7 +32,7 @@ function avg(o: Any, k: string): number {
 }
 
 export default function Feeder() {
-  const [o, setO] = useState<Opt>({ budget: 60, response: 0.8, reconnect: 2, cut: 60, lifeline: 300, coverage: 100, solar: 100, june: 0, shift: 0 })
+  const [o, setO] = useState<Opt>({ budget: 0, response: 0.8, reconnect: 2, cut: 60, lifeline: 300, coverage: 100, solar: 100, june: 0, shift: 0 })
   const [got, setGot] = useState<{ q: string; r?: Any; err?: string } | null>(null)
   const [last, setLast] = useState<Any>(null)
   const q = new URLSearchParams({ budget_pct: String(o.budget), response: String(o.response), reconnect_min: String(o.reconnect), cut_minutes: String(o.cut), lifeline_w: String(o.lifeline), coverage_pct: String(o.coverage), solar_pct: String(o.solar), solar_month: o.june ? 'jun' : 'apr', shift_pct: String(o.shift) }).toString()
@@ -89,50 +89,59 @@ export default function Feeder() {
       <div className="card">
         <h2>One feeder, 20 transformers: predict at noon, share fairly in the evening</h2>
         <div className="note" style={{ marginTop: 4 }}>
-          1. At 12:00 FeederFlex forecasts each transformer's evening peak from the home smart meters' readings and the
-          weather forecast, and warns which ones will overload. 2. When the feeder gets less power than it needs, it does
-          not switch whole transformers off in turn. It sets a limit on every home's smart meter: every limit includes the same
-          lifeline (300 W: lights, fans, phone charging) and the rest is shared. Heavy appliances wait. A home that goes
-          over its limit is cut for 2 minutes, so some homes still go dark for a while.
-          Warned transformers are kept under their rating the same way. All {r?.homes ? r.homes.toLocaleString('en-IN') : ''} homes,
-          their loads and the weather here are simulated.
+          At 12:00 FeederFlex forecasts each transformer's evening peak from home smart-meter readings and the weather,
+          and warns which will overload. Tonight it sets a limit on homes' meters instead of switching whole
+          transformers off: every limit includes the same 300 W lifeline (lights, fans, phone charging) and heavy
+          appliances wait. All {r?.homes ? r.homes.toLocaleString('en-IN') : ''} homes, their loads and the weather are simulated.
         </div>
-      </div>
-      <div className="card presetbar grid" style={{ gap: 8 }}>
-        <Chips label="Power the feeder gets in the evening, for every 10 units it needs" value={o.budget}
-          opts={[[0, 'Enough (overloads only)'], [80, '8 units'], [60, '6 units'], [45, '4.5 units']]} on={(v) => setO({ ...o, budget: v })} />
-        <Chips label="Lifeline in every home's limit" value={o.lifeline}
-          opts={[[300, '300 W'], [500, '500 W']]} on={(v) => setO({ ...o, lifeline: v })} />
-        <Chips label="Homes with a working smart meter" value={o.coverage}
-          opts={[[100, 'All'], [75, '3 in 4']]} on={(v) => setO({ ...o, coverage: v })} />
-        <Chips label="Homes that keep under their limit after a trip" value={o.response}
-          opts={[[0.8, '8 in 10'], [0.5, '5 in 10']]} on={(v) => setO({ ...o, response: v })} />
-        <Chips label="Meter reconnects after a trip in" value={o.reconnect}
-          opts={[[2, '2 min'], [15, '15 min']]} on={(v) => setO({ ...o, reconnect: v })} />
-        <Chips label="Solar plant at the substation" value={o.solar}
-          opts={[[0, 'None'], [100, 'Normal'], [200, 'Double']]} on={(v) => setO({ ...o, solar: v })} />
-        <Chips label="Solar weather (Nashik 2020)" value={o.june}
-          opts={[[0, 'April, sunny'], [1, 'June, cloudy']]} on={(v) => setO({ ...o, june: v })} />
-        <Chips label="Homes that move heavy use to the afternoon" value={o.shift}
-          opts={[[0, 'None'], [20, '20% of it']]} on={(v) => setO({ ...o, shift: v })} />
-        {shortage && <Chips label="Rotating cut length" value={o.cut}
-          opts={[[60, '1 hour'], [120, '2 hours']]} on={(v) => setO({ ...o, cut: v })} />}
+        <div style={{ marginTop: 8 }}>
+          <Chips label="Tonight" value={o.budget}
+            opts={[[0, 'Hot evening, enough power (common)'], [80, 'Short evening: 8 units for 10 needed'], [60, 'Stress test: 6 for 10'], [45, '4.5 for 10']]} on={(v) => setO({ ...o, budget: v })} />
+        </div>
       </div>
       {msg && <div className="note">{msg}</div>}
       {r && (
         <>
           <div className="grid g4">
-            <Kpi label={shortage ? 'Dark per home, rotating cuts' : 'Minutes transformers overload, no control'}
-              value={shortage ? `${fmt(avg(base, 'total_dark_min'))} min` : `${fmt(base.dt_overload_min)} min`}
-              sub={shortage ? 'per evening, the same for every home' : `per evening, all ${r.transformers.length} transformers added up`} cls="bad" />
-            <Kpi label={shortage ? 'Dark per home, FeederFlex' : 'Minutes transformers overload, FeederFlex'}
-              value={shortage ? `${fmt(avg(ff, 'total_dark_min'))} min` : `${fmt(ff.dt_overload_min, 1)} min`}
-              sub={shortage ? `poorest ${fmt(ff.tiers[TIERS[0]].total_dark_min)}, richest ${fmt(ff.tiers[TIERS[3]].total_dark_min)} min per evening` : 'limits only where the noon warning says'} cls="ok" />
-            <Kpi label="Poorest homes, basic load lost" value={`${fmt(ff.tiers[TIERS[0]].dark_min)} min`}
-              sub={shortage ? `rotating cuts: ${fmt(base.tiers[TIERS[0]].dark_min)} min per evening` : 'per evening, FeederFlex'} />
-            <Kpi label="Meter trips per home" value={fmt(avg(ff, 'trips_per_evening'), 1)}
-              sub={`per evening; ${fmt(ff.homes_dark_over_30_min_pct)}% of homes dark over 30 min`} cls={avg(ff, 'trips_per_evening') > 3 ? 'warn' : ''} />
+            {shortage ? <>
+              <Kpi label="Dark per home: rotating cuts, then FeederFlex" value={`${fmt(avg(base, 'total_dark_min'))} → ${fmt(avg(ff, 'total_dark_min'), 1)} min`}
+                sub={`per evening; FeederFlex poorest ${fmt(ff.tiers[TIERS[0]].total_dark_min, 1)}, richest ${fmt(ff.tiers[TIERS[3]].total_dark_min, 1)}`} cls="ok" />
+              <Kpi label={`Medical-device homes (${ff.exempt_homes})`} value={`${fmt(base.exempt_homes_dark_min)} → ${fmt(ff.exempt_homes_dark_min)} min`}
+                sub="dark per evening; their meters are never limited" cls="ok" />
+              <Kpi label="Home-hours of darkness avoided" value={fmt((avg(base, 'total_dark_min') - avg(ff, 'total_dark_min')) * r.homes / 60)}
+                sub="on this feeder, per short evening" />
+              <Kpi label="The cost: meter trips per home" value={fmt(avg(ff, 'trips_per_evening'), 1)}
+                sub={`per evening, 2 min each; ${fmt(ff.homes_dark_over_30_min_pct, 1)}% of homes dark over 30 min`} cls={avg(ff, 'trips_per_evening') > 3 ? 'warn' : ''} />
+            </> : <>
+              <Kpi label="Minutes transformers are over rating: no control, then FeederFlex" value={`${fmt(base.dt_overload_min)} → ${fmt(ff.dt_overload_min)} min`}
+                sub={`per evening, all ${r.transformers.length} transformers added up`} cls="ok" />
+              <Kpi label="Noon warning on unseen days" value={`${w.model.caught} of ${w.overloads}`}
+                sub={`overloads caught, ${w.model.false_alarms} false alarms; yesterday's peak caught ${w.yesterday.caught}`} />
+              <Kpi label="Dark per home" value={`${fmt(avg(ff, 'total_dark_min'), 1)} min`} sub="per evening, FeederFlex" cls="ok" />
+              <Kpi label="The cost: meter trips per home" value={fmt(avg(ff, 'trips_per_evening'), 2)} sub="per evening" />
+            </>}
           </div>
+          <details className="card">
+            <summary><b>What if…</b> change the assumptions</summary>
+            <div className="grid" style={{ gap: 8, marginTop: 8 }}>
+            <Chips label="Lifeline in every home's limit" value={o.lifeline}
+              opts={[[300, '300 W'], [500, '500 W']]} on={(v) => setO({ ...o, lifeline: v })} />
+            <Chips label="Homes with a working smart meter" value={o.coverage}
+              opts={[[100, 'All'], [75, '3 in 4']]} on={(v) => setO({ ...o, coverage: v })} />
+            <Chips label="Homes that keep under their limit after a trip" value={o.response}
+              opts={[[0.8, '8 in 10'], [0.5, '5 in 10']]} on={(v) => setO({ ...o, response: v })} />
+            <Chips label="Meter reconnects after a trip in" value={o.reconnect}
+              opts={[[2, '2 min'], [15, '15 min']]} on={(v) => setO({ ...o, reconnect: v })} />
+            <Chips label="Solar plant at the substation" value={o.solar}
+              opts={[[0, 'None'], [100, 'Normal'], [200, 'Double']]} on={(v) => setO({ ...o, solar: v })} />
+            <Chips label="Solar weather (Nashik 2020)" value={o.june}
+              opts={[[0, 'April, sunny'], [1, 'June, cloudy']]} on={(v) => setO({ ...o, june: v })} />
+            <Chips label="Homes that move heavy use to the afternoon" value={o.shift}
+              opts={[[0, 'None'], [20, '20% of it']]} on={(v) => setO({ ...o, shift: v })} />
+            {shortage && <Chips label="Rotating cut length" value={o.cut}
+              opts={[[60, '1 hour'], [120, '2 hours']]} on={(v) => setO({ ...o, cut: v })} />}
+            </div>
+          </details>
           <div className="card">
             <h2>A typical test day on the feeder: the solar plant stops before the evening peak</h2>
             <div style={{ height: 240 }}>
@@ -155,8 +164,8 @@ export default function Feeder() {
             </div>
           </div>
           <div className="card">
-            <h2>Noon warning for tonight, day {w.last_day.day} (forecast {w.last_day.temp_fc_c} °C, actual {w.last_day.temp_c} °C)</h2>
-            <div className="note">Each box is one transformer: forecast evening peak as % of its rating. Boxes marked Warning get limits tonight. "Went over" marks the ones that did.</div>
+            <h2>Noon warning on the hottest test evening, day {w.last_day.day} (forecast {w.last_day.temp_fc_c} °C, actual {w.last_day.temp_c} °C)</h2>
+            <div className="note">Each box is one transformer: forecast evening peak as % of its rating. Boxes marked Warning get limits tonight. "Went over" marks the ones that did (actual peak in the tooltip).</div>
             <div className="tiles" style={{ marginTop: 8 }}>
               {tiles.map((t) => {
                 const pct = (t.forecast_peak_kw / t.rating_kw) * 100
@@ -169,6 +178,25 @@ export default function Feeder() {
                   </div>
                 )
               })}
+            </div>
+          </div>
+          <div className="card">
+            <h2>How good is the noon warning? Tested on 14 days it was not fitted on</h2>
+            <table>
+              <thead><tr><th>Rule</th><th className="r">Overloads caught</th><th className="r">False alarms</th><th className="r">Missed</th><th className="r">Right when it warns</th></tr></thead>
+              <tbody>
+                {sc('model', 'FeederFlex: meters + weather')}
+                {sc('yesterday', 'Yesterday was over')}
+                {sc('yesterday_weather', 'Yesterday x weather')}
+                {sc('no_weather', 'Meters, no weather')}
+              </tbody>
+            </table>
+            <div className="note" style={{ marginTop: 6 }}>
+              {w.transformer_evenings} transformer-evenings, median overload {fmt(w.overload_size_pct_median, 1)}% above rating,
+              median forecast error {fmt(w.peak_error_pct_median, 1)}%. Warning comes 6 hours ahead; a meter on the
+              transformer itself would see every overload but only as it happens. Across six simulated feeders it caught
+              102 of 162 overloads with 131 false alarms; yesterday's peak caught 30 (docs/feeder_results.txt). A false
+              alarm costs little: limits on a warned transformer rarely bind.
             </div>
           </div>
           <div className="grid g2">
@@ -202,24 +230,6 @@ export default function Feeder() {
             </div>
           </div>
           <div className="grid g2">
-            <div className="card">
-              <h2>How good is the noon warning? Tested on 14 days it was not fitted on</h2>
-              <table>
-                <thead><tr><th>Rule</th><th className="r">Overloads caught</th><th className="r">False alarms</th><th className="r">Missed</th><th className="r">Right when it warns</th></tr></thead>
-                <tbody>
-                  {sc('model', 'FeederFlex: meters + weather')}
-                  {sc('yesterday', 'Yesterday was over')}
-                  {sc('yesterday_weather', 'Yesterday x weather')}
-                  {sc('no_weather', 'Meters, no weather')}
-                </tbody>
-              </table>
-              <div className="note" style={{ marginTop: 6 }}>
-                {w.transformer_evenings} transformer-evenings, median overload {fmt(w.overload_size_pct_median, 1)}% above rating,
-                median forecast error {fmt(w.peak_error_pct_median, 1)}%. Warning comes 6 hours ahead; a meter on the
-                transformer itself would see every overload but only as it happens. These overloads are mild; transformer
-                failures are not modelled.
-              </div>
-            </div>
             <div className="card">
               <h2>All policies</h2>
               <table>
@@ -258,7 +268,8 @@ export default function Feeder() {
                 </table>
                 <div className="note" style={{ marginTop: 6 }}>
                   Assumes 60% of the use that was held back comes back after 23:00. A staged release raises each
-                  transformer's limits only as far as its rating allows, so returning pumps and geysers wait their turn.
+                  transformer's limits only as far as its forecast load leaves room under its rating, so returning pumps
+                  and geysers wait their turn. {fmt(a23.still_waiting_kwh_at_01)} kWh is still waiting at 01:00.
                 </div>
               </div>
             )}
@@ -267,7 +278,8 @@ export default function Feeder() {
               <div className="note">
                 Hottest transformer hot spot: {fmt(ff.thermal.peak_hot_spot_c)} °C with FeederFlex
                 ({fmt(base.thermal.peak_hot_spot_c)} °C {shortage ? 'with rotating cuts' : 'with no control'}); insulation ages
-                fast only above 98 °C. These simulated overloads are mild, so ageing saved is close to nothing.
+                fast only above 98 °C. The simulated overloads are small, so the heat model finds little ageing to save;
+                the value is in avoided failures (below) and in fewer whole-transformer cuts.
               </div>
               {val && (
                 <table style={{ marginTop: 6 }}>
@@ -283,11 +295,13 @@ export default function Feeder() {
               {val && <div className="note" style={{ marginTop: 6 }}>
                 {fmt(val.failures_per_feeder_year, 1)} failures a year on 20 transformers at Maharashtra's 8.85% rate, Rs
                 {' '}{val.cost_per_failure_rs.low.toLocaleString('en-IN')} to {val.cost_per_failure_rs.high.toLocaleString('en-IN')} each
-                (ICA India 2022, MSEDCL rates 2024-25). No source gives the overload share, so it is a range.
+                (ICA India 2022, MSEDCL rates 2024-25). No source gives the overload share, so it is a range. For scale,
+                the national programme already pays the meter contractor Rs {(val.meter_contractor_fee_per_feeder_year_rs.low / 1e5).toFixed(0)} to
+                {' '}{(val.meter_contractor_fee_per_feeder_year_rs.high / 1e5).toFixed(0)} lakh a year for this feeder's meters; FeederFlex is software on top.
               </div>}
             </div>
           </div>
-          <FeederNotices watts={shown.lifeline_kw ? Math.round(shown.lifeline_kw * 1000) : 300} />
+          <FeederNotices watts={shown.lifeline_kw ? Math.round(shown.lifeline_kw * 1000) : 300} mode={shortage ? 'shortage' : 'overload'} />
         </>
       )}
     </div>

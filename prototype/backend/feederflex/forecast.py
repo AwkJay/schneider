@@ -150,7 +150,8 @@ def evaluate_warning(f, fc: dict) -> dict:
     yest_weather = yw > thr
     err = np.abs(fcp[:, test] - act[:, test]) / act[:, test]
     over_pct = (act[:, test] / ratings[:, None] - 1)[actual] * 100
-    d_last = p.days - 1
+    # the screen shows one evening: the test day with the hottest noon forecast
+    d_last = int(test[np.argmax(np.asarray(f.temp_fc)[test])])
     tonight = [dict(idx=i, area=dt.area, rating_kw=round(dt.rating_kw, 1),
                     forecast_peak_kw=round(float(fcp[i, d_last]), 1),
                     actual_peak_kw=round(float(act[i, d_last]), 1),

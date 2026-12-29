@@ -54,7 +54,7 @@ def score(warn, actual):
 
 
 def run(data_dir, group=10, margin=1.1, train=14, test=7, months=(4, 5, 6), eve=(72, 92), seed=1,
-        min_cov=0.95):
+        min_cov=0.95, temp_sd=1.2):
     homes, temp, city = load(data_dir, eve)
     out = dict(caught={}, windows=0, groups=0, evenings=0, overloads=0)
     tot = {k: dict(caught=0, false_alarms=0, missed=0) for k in ("model", "yesterday", "yesterday_weather", "no_weather")}
@@ -64,6 +64,9 @@ def run(data_dir, group=10, margin=1.1, train=14, test=7, months=(4, 5, 6), eve=
         ids = homes.home_id.unique() if c is None else [h for h in homes.home_id.unique() if city.get(h) == c]
         tc = temp if "city" not in temp or c is None else temp[temp.city == c]
         tmax = tc.set_index("date")["tmax_c"].astype(float)
+        if tmax.dropna().empty:
+            print(f"WARNING: no temperatures for city {c!r}; its homes are skipped (check file names and temp.csv)")
+            continue
         wide = homes[homes.home_id.isin(ids)].pivot_table(index="timestamp", columns="home_id", values="kw")
         wide = wide.asfreq("15min")
         days = pd.Index(sorted({t.normalize() for t in wide.index if t.month in months}))
@@ -85,9 +88,13 @@ def run(data_dir, group=10, margin=1.1, train=14, test=7, months=(4, 5, 6), eve=
                 tot_load = X.sum(axis=1).reshape(len(win), STEPS)
                 peak = tot_load[:, e0:e1].max(axis=1)
                 heat = np.clip(T_ - BASE_C, 0, None)
+                # at noon only a forecast of today's maximum is known: add forecast error on test days
+                noise = np.random.default_rng(seed * 7919 + out["windows"]).normal(0, temp_sd, len(win))
+                heat_fc = heat.copy()
+                heat_fc[train:] = np.clip(T_[train:] + noise[train:] - BASE_C, 0, None)
                 prof = lambda d: X[(d - LAG) * STEPS:d * STEPS].reshape(LAG, STEPS, -1).mean(axis=0).sum(axis=1)[e0:e1].max()
                 P = np.array([prof(d) if d >= LAG else np.nan for d in range(len(win))])
-                fac = lambda d, b: (1 + b * heat[d]) / (1 + b * heat[d - LAG:d].mean())
+                fac = lambda d, b: (1 + b * heat_fc[d]) / (1 + b * heat[d - LAG:d].mean())
                 tr = np.arange(LAG, train)
                 best = None
                 for b in np.linspace(0, 0.15, 151):
@@ -112,8 +119,10 @@ def run(data_dir, group=10, margin=1.1, train=14, test=7, months=(4, 5, 6), eve=
                     for m in s:
                         tot[k][m] += s[m]
     out["caught"] = tot
+    if out["windows"] == 0:
+        raise SystemExit("No usable 21-day windows found: check months, coverage and the temperature file.")
     out["assumptions"] = (f"transformers made of {group} real homes each, rating = median training evening peak"
-                          f" x {margin}; window {e0 // 4:02d}:00-{e1 // 4:02d}:00; months {list(months)}")
+                          f" x {margin}; noon temperature forecast error {temp_sd} C (sd); window {e0 // 4:02d}:00-{e1 // 4:02d}:00; months {list(months)}")
     return out
 
 
@@ -122,7 +131,8 @@ if __name__ == "__main__":
     ap.add_argument("--data", required=True)
     ap.add_argument("--group", type=int, default=10)
     ap.add_argument("--margin", type=float, default=1.1)
+    ap.add_argument("--temp-sd", type=float, default=1.2, help="noon forecast error of the day's maximum, C")
     ap.add_argument("--late", action="store_true", help="score 20:00-01:00 style late peaks as 20:00-24:00")
     a = ap.parse_args()
-    res = run(a.data, a.group, a.margin, eve=(80, 96) if a.late else (72, 92))
+    res = run(a.data, a.group, a.margin, eve=(80, 96) if a.late else (72, 92), temp_sd=a.temp_sd)
     print(json.dumps(res, indent=1))

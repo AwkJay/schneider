@@ -74,7 +74,15 @@ def parse_ts(s, dayfirst_choice=None):
     s = s.astype(str).str.strip()
     iso = s.head(2000).str.match(r"^\d{4}-\d{2}-\d{2}").mean() > 0.95
     if iso:
-        t = pd.to_datetime(s, errors="coerce", utc=False, format="mixed")
+        z = s.str.contains(r"(?:Z|[+-]\d{2}:?\d{2})$", regex=True)
+        if z.any():
+            # readings with a time zone go to IST; any without one are taken as IST already
+            t = pd.Series(pd.NaT, index=s.index, dtype="datetime64[ns]")
+            t[z] = pd.to_datetime(s[z], errors="coerce", utc=True, format="mixed").dt.tz_convert(TZ).dt.tz_localize(None)
+            if (~z).any():
+                t[~z] = pd.to_datetime(s[~z], errors="coerce", format="mixed")
+        else:
+            t = pd.to_datetime(s, errors="coerce", format="mixed")
         choice = "iso"
     else:
         if dayfirst_choice is None:
@@ -196,7 +204,7 @@ def main():
         sys.exit("No usable files (columns not found).")
     b = pd.concat(bins_all, ignore_index=True)
     # same meter+bin from two files (year boundary): keep the fuller one
-    b = b.sort_values("n", ascending=False).drop_duplicates(["meter", "bin"], keep="first")
+    b = b.sort_values("n", ascending=False).drop_duplicates(["meter", "city", "bin"], keep="first")
     clash = {m for m, c in meters_city.items() if len(c) > 1}
     b["home_id"] = np.where(b["meter"].isin(clash), b["city"].str[:3].str.upper() + "_" + b["meter"], b["meter"])
     expected = args.bin / args.step
