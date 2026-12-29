@@ -204,9 +204,10 @@ def feeder(budget_pct: Optional[int] = Query(60), seed: int = Query(7, ge=0, le=
            cut_minutes: int = Query(60, ge=15, le=240), lifeline_w: int = Query(300, ge=100, le=1000),
            coverage_pct: int = Query(100, ge=50, le=100), solar_pct: int = Query(100, ge=0, le=300),
            solar_month: str = Query("apr"), shift_pct: int = Query(0, ge=0, le=50),
-           release: str = Query("staged")):
+           release: str = Query("staged"), enrol_pct: int = Query(100, ge=10, le=100)):
     """Feeder layer: 20 transformers, rotating cuts vs meter limits, and the overload warning.
-    budget_pct: evening feeder budget as % of the typical feeder peak, 40 to 100; 0 or missing = no shortage."""
+    budget_pct: evening feeder budget as % of the typical feeder peak, 40 to 100; 0 or missing = no shortage.
+    enrol_pct: with no shortage, the share of homes on the opt-in contract (only they get limits)."""
     if budget_pct and not 40 <= budget_pct <= 100:
         raise HTTPException(422, "budget_pct must be 40 to 100, or 0 for no shortage")
     if cut_minutes % 15:
@@ -218,7 +219,7 @@ def feeder(budget_pct: Optional[int] = Query(60), seed: int = Query(7, ge=0, le=
         raise HTTPException(422, "release must be staged or instant")
     frac = None if not budget_pct else budget_pct / 100
     key = (frac, seed, float(response), float(reconnect_min), cut_minutes, lifeline_w, coverage_pct, solar_pct,
-           solar_month, shift_pct, release)
+           solar_month, shift_pct, release, enrol_pct)
     with _FEEDER_LOCK:
         hit = _FEEDER_CACHE.get(key)
     if hit is None:
@@ -226,7 +227,7 @@ def feeder(budget_pct: Optional[int] = Query(60), seed: int = Query(7, ge=0, le=
                                          reconnect_min=reconnect_min, cut_minutes=cut_minutes,
                                          lifeline_kw=lifeline_w / 1000, coverage=coverage_pct / 100,
                                          solar_frac=solar_pct / 100, solar_start=starts[solar_month],
-                                         shift_frac=shift_pct / 100, release=release))
+                                         shift_frac=shift_pct / 100, release=release, enrol_frac=enrol_pct / 100))
         hit["value"] = economics.feeder_value(n_dt=len(hit["transformers"]), homes=hit["homes"])
         with _FEEDER_LOCK:
             if len(_FEEDER_CACHE) > 64:
@@ -239,10 +240,11 @@ def feeder(budget_pct: Optional[int] = Query(60), seed: int = Query(7, ge=0, le=
 def warm():
     def _w():
         try:
-            feeder(60, 7, 0.8, 2.0, 60, 300, 100, 100, "apr", 0, "staged")
+            for b in (0, 60):
+                feeder(b, 7, 0.8, 2.0, 60, 300, 100, 100, "apr", 0, "staged", 100)
             C.compare(_start_params())
-        except Exception:
-            pass
+        except Exception as e:                  # warm-up only fills the cache; say why it failed
+            print(f"FeederFlex warm-up failed: {e!r}")
     threading.Thread(target=_w, daemon=True).start()
 
 
@@ -252,8 +254,14 @@ if os.path.isdir(DIST):
 
     @app.get("/{path:path}")
     def spa(path: str):
+        if path == "api" or path.startswith("api/"):
+            raise HTTPException(404, "unknown API path")
         root = os.path.realpath(DIST)
-        f = os.path.realpath(os.path.join(root, path))
-        if path and os.path.commonpath([root, f]) == root and os.path.isfile(f):
+        try:
+            f = os.path.realpath(os.path.join(root, path))
+            inside = os.path.commonpath([root, f]) == root
+        except ValueError:                      # another drive or a device name on Windows
+            inside = False
+        if path and inside and os.path.isfile(f):
             return FileResponse(f)
         return FileResponse(os.path.join(DIST, "index.html"))

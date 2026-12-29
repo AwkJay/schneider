@@ -13,13 +13,13 @@ The story, in the order to tell it:
 3. **Share.** On warned transformers, or when the whole feeder is short, it sets a limit on homes' smart meters instead of cutting whole transformers. Every limit includes an equal 300 W lifeline and the rest is shared across the feeder. Overload minutes fall but not to zero (missed warnings), and a home that goes over its limit trips for 2 minutes. Homes on a medical-device register are never limited.
 4. **Solar.** A substation solar plant (as in Maharashtra's MSKVY 2.0) covers the afternoon; the shortage starts after sunset. The noon message asks homes to run heavy appliances in the afternoon.
 5. **After 23:00.** Limits are raised step by step from the forecast so returning pumps and geysers do not all come back at once.
-6. **Proof, money, risks.** All numbers are simulated: `prototype/docs/RESULTS.md` (Update 3 and Update 4), `prototype/docs/feeder_results.txt`. Sources: `prototype/docs/EVIDENCE.md`.
+6. **Proof, money, risks.** All numbers are simulated: `prototype/docs/RESULTS.md` (Update 4; Update 3 has the set-up), `prototype/docs/feeder_results.txt`. Sources: `prototype/docs/EVIDENCE.md`.
 
-The pitch, demo walk-through and judge Q&A are in the review doc on claude.ai ("FeederFlex: direction, gaps and pitch"). A one-transformer co-op battery model and an optional e-rickshaw charging hub are older parts of the same app (tabs other than "Whole feeder").
+The pitch, demo walk-through and judge Q&A are in the review doc on claude.ai ("FeederFlex: direction, gaps and pitch"). A one-transformer co-op battery model and an optional e-rickshaw charging hub are older parts of the same app (the tabs marked "Earlier"). The `submission/` folder at the repo root still holds the older co-op battery answers (95% of basic load, "lights stay on"); do not reuse them for the feeder story.
 
 ## Run and test
 
-Windows (PowerShell, Python 3.11+ and Node.js 20+ for the first build):
+Windows (PowerShell 5.1 or 7, Python 3.12 or 3.13, and Node.js 20.19+ or 22.12+ to build the screens):
 
 ```
 cd prototype
@@ -31,7 +31,7 @@ powershell -ExecutionPolicy Bypass -File results.ps1 # regenerates docs\feeder_r
 Or double-click `prototype\run.bat`. On Linux or macOS: `prototype/run.sh`.
 
 - Backend tests: `test.ps1` (66 tests, about 2 minutes). Feeder results tables: `results.ps1` (about 3 minutes; writes UTF-8).
-- Python packages are pinned in `prototype/backend/requirements.lock` (Python 3.11 to 3.13). `run.ps1` reinstalls when that file changes and rebuilds the screens when `frontend/src` is newer than the last build.
+- Python packages are pinned in `prototype/backend/requirements.lock` (Python 3.12 or 3.13). `run.ps1` reinstalls when that file changes and rebuilds the screens when `frontend/src` is newer than the last build.
 - Frontend (PowerShell): `cd prototype\frontend; npm install; npm run build; npm run lint`. Dev server: `npm run dev` (proxies /api to port 8000).
 - Screen smoke test (optional, needs the app running): `cd prototype\frontend; npm i --no-save jsdom@24; node scripts\smoke.mjs`. It clicks through every tab and checks the text; it cannot see layout or charts.
 - Real meter data test (needs normal internet, about 1.1 GB): `cd prototype\backend\scripts\realdata; ..\..\..\.venv\Scripts\python run_all.py`. Downloads the CEEW Mathura/Bareilly data (CC0) and Open-Meteo temperatures (CC BY 4.0, credit "Weather data by Open-Meteo.com"), then scores the noon warning on it. Not run yet: the build machine's network blocked both hosts.
@@ -43,7 +43,8 @@ Code map (backend `prototype/backend/feederflex/`): `feeder.py` whole-feeder mod
 - Core = noon overload warning + fair limits across the whole feeder. E-rickshaw hub = optional scenario. Cold storage, water pumps and day-before notices were discussed and not picked.
 - The controller uses only what a DISCOM can see (meter totals, feeder meter, weather, ratings). It never uses a home's hidden basic share.
 - Equal 300 W lifeline (own-history allowances were tested and hurt the poorest).
-- Limits change at most once an hour; 2-minute automatic reconnect; three tries then a 30-minute lockout.
+- Two limits per home per evening (15:00 to 18:00 and 18:00 to 23:00), so the noon SMS can name tonight's limit; hourly limits made homes trip again and were dropped. 2-minute automatic reconnect; three tries then a 30-minute lockout.
+- After 23:00 limits rise from the noon forecast plus a 20% margin (the controller never sees live transformer load).
 - Legal route to ask for: an opt-in demand-response contract (with a daytime incentive) inside MSEDCL's demand-flexibility portfolio for the everyday overload case; mandatory limits only in a declared shortage, which needs a MERC order (Section 23). No "sandbox" claim. Limits must never be used to collect dues (MSEDCL dropped prepaid billing for homes after protests in 2025).
 - Never claim: every home keeps its lights, fewer transformer failures, more revenue, or a proven gap in Schneider's products.
 - Changes go out as a patch and zip: the GitHub repo is a friend's and the user's account cannot push to it.
@@ -52,7 +53,8 @@ Code map (backend `prototype/backend/feederflex/`): `feeder.py` whole-feeder mod
 
 - Test the warning on real meter data (scripts ready, see above).
 - Regulator approval. A 30-minute lockout is a sustained interruption under MERC's 2021 rules (over 3 minutes), so it is logged and may earn compensation; whether MSEDCL meters reconnect by themselves after 2 minutes is not confirmed.
-- How homes accept 2 to 3 meter trips an evening; richer homes lose more basic power with an equal lifeline.
+- How homes accept about 3 meter trips on a short evening, how many keep under their limit afterwards, and how a real limiter treats motor start-up (the two assumptions that move the results most). Richer homes lose more basic power with an equal lifeline.
+- How many homes sign an opt-in contract for hot evenings, and who funds the incentive.
 - Transformer heating and failures: ageing at the simulated loads is close to nothing; the rupee case rests on avoided failures, whose overload share is unknown.
 - The Marathi text needs review by a native speaker.
 - The screens have never been looked at in a real browser: run the app and check layout, charts and the phone view.

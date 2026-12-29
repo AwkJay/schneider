@@ -38,6 +38,14 @@ def load(data_dir, eve):
     temp = pd.read_csv(os.path.join(data_dir, "temp.csv"), parse_dates=["date"])
     q = os.path.join(data_dir, "quality_by_home.csv")
     city = pd.read_csv(q).set_index("home_id")["city"] if os.path.exists(q) else None
+    sup = os.path.join(data_dir, "supply_status.csv.gz")
+    if os.path.exists(sup):
+        # steps when the grid supply itself was off are not demand: blank them out
+        st = pd.read_csv(sup, parse_dates=["timestamp"])
+        st["timestamp"] = pd.to_datetime(st["timestamp"], utc=True).dt.tz_convert("Asia/Kolkata").dt.tz_localize(None)
+        homes = homes.merge(st, on=["timestamp", "home_id"], how="left")
+        homes.loc[homes["supply_frac"] < 0.9, "kw"] = np.nan
+        homes = homes.drop(columns="supply_frac")
     return homes, temp, city
 
 
@@ -73,13 +81,18 @@ def run(data_dir, group=10, margin=1.1, train=14, test=7, months=(4, 5, 6), eve=
         # keep homes with near-complete data
         for g in groups_for(list(wide.columns), group, seed):
             out["groups"] += 1
-            for start in range(0, len(days) - train - test, test):
+            for start in range(0, len(days) - train - test + 1, test):
                 win = days[start:start + train + test]
                 if (win[-1] - win[0]).days != len(win) - 1:
                     continue                                   # needs consecutive days
                 X = wide.loc[win[0]:win[-1] + pd.Timedelta(hours=23, minutes=45), g]
-                if len(X) != len(win) * STEPS or X.notna().mean().min() < min_cov:
+                if len(X) != len(win) * STEPS:
                     continue
+                good = X.notna().mean() >= min_cov             # drop homes with gaps; keep the group if 8 in 10 remain
+                if good.sum() < 0.8 * len(g):
+                    continue
+                X = X.loc[:, good]
+                ev_gap = X.isna().to_numpy().reshape(len(win), STEPS, -1)[:, e0:e1].any(axis=(1, 2))
                 X = X.fillna(X.mean()).to_numpy()              # (T, H)
                 T_ = np.array([tmax.get(d, np.nan) for d in win])
                 if np.isnan(T_).any():
@@ -107,6 +120,8 @@ def run(data_dir, group=10, margin=1.1, train=14, test=7, months=(4, 5, 6), eve=
                 rating = float(np.median(peak[:train])) * margin
                 te = np.arange(train, train + test)
                 fc = gk * P[te] * np.array([fac(d, b) for d in te])
+                keep_te = ~ev_gap[te]                          # do not score evenings with a supply cut or gap
+                te, fc = te[keep_te], fc[keep_te]
                 actual = peak[te] > rating
                 thr = (1 - err) * rating
                 warn = dict(model=fc > thr, yesterday=peak[te - 1] > rating,

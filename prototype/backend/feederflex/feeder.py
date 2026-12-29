@@ -18,8 +18,9 @@ A home that draws more than its limit trips. If it then switches heavy load off,
 for `reconnect_min` minutes and keeps under its limit for the rest of the evening. If it
 does not, the meter trips again and locks out (dark for the whole 15-minute step and the
 next one, like Eskom's three tries then a 30-minute wait), and it gets another chance after.
-Limits are fixed for blocks of `cap_minutes` (60 by default), so a meter gets a few new
-limits per evening, not one every 15 minutes.
+By default a meter gets two limits: one for 15:00-18:00 (solar hours) and one for 18:00-23:00,
+so the noon message can name tonight's limit. A home that kept under a limit can trip again
+when a lower limit arrives. `cap_minutes` > 0 instead changes limits every that many minutes.
 
 Policies compared on the same evenings and the same feeder budget:
   rotate   today's practice: whole transformers switched off in rotation, in blocks
@@ -61,7 +62,8 @@ class FeederParams:
     seed: int = 7
     budget_frac: float | None = 0.6     # evening feeder budget, share of the typical feeder peak; None = no shortage
     cut_minutes: int = 60               # rotate: length of one cut block
-    cap_minutes: int = 60               # meter limits stay fixed for this long
+    cap_minutes: int = 0                # 0: one limit 15:00-18:00 and one 18:00-23:00 (the noon message
+                                        # can then name tonight's limit); else limits fixed for this many minutes
     lifeline_kw: float = 0.3            # equal allowance every home keeps, unless even that does not fit
     floor_rule: str = "equal"           # "equal": same lifeline for all; "own_history": each home's own typical
                                         # low evening draw from its meter (quantile floor_q of last week)
@@ -80,11 +82,13 @@ class FeederParams:
     solar_start: str = "2020-04-15"     # PVGIS hourly output for Nashik 2020 from this date (real weather)
     intraday: bool = True               # re-scale the solar forecast every hour from the last hour
     peak_ratio: float = 1.0             # highest draw inside 15 min / 15-min mean, seen by the limiter (1 = mean only)
+    release_margin: float = 0.2         # staged release: extra share added to the forecast load before giving room
     release: str = "staged"             # after 23:00: "staged" (returning load held under DT ratings) or "instant"
     return_frac: float = 0.6            # share of deferred flexible energy that comes back after release
     shift_frac: float = 0.0             # FeederFlex only: share of each home's flexible 18:00-23:00 energy
                                         # moved to 15:00-18:00 (solar hours) after the noon message
     exempt_frac: float = 0.01           # homes on a medical-device register: never limited
+    enrol_frac: float = 1.0             # no shortage: share of homes that signed the opt-in contract (only they are limited)
     audit: str = "feeder"               # forecast correction for load the home meters miss: "none"; "feeder": one
                                         # ratio from the 11 kV feeder meter at the substation; "dt": a ratio per DT
                                         # from a DT meter or energy audit
@@ -100,11 +104,12 @@ class Transformer:
     covered: np.ndarray     # (H,) home has a working smart meter
     unmetered: np.ndarray   # (T,) kW load on this DT that no meter sees
     exempt: np.ndarray = None   # (H,) home on the medical-device register: never limited
+    enrolled: np.ndarray = None  # (H,) home signed up to the opt-in contract (all homes in a declared shortage)
     rating_kw: float = 0.0
 
     @property
     def limitable(self):
-        return self.covered & ~self.exempt
+        return self.covered & ~self.exempt & self.enrolled
 
     def true_load(self):
         return self.load.sum(axis=1) + self.unmetered
@@ -167,7 +172,9 @@ def build_feeder(p: FeederParams) -> Feeder:
         covered = rng.random(H) < p.coverage
         unm = p.unmetered_frac * load.sum(axis=1) * rng.lognormal(-0.02, 0.2, sc.T)
         exempt = np.random.default_rng(p.seed * 1000 + i).random(H) < p.exempt_frac
-        dts.append(Transformer(i, area, np.array(tiers), np.array(crits), load, covered, unm, exempt))
+        enrolled = (np.ones(H, bool) if p.budget_frac is not None or p.enrol_frac >= 1
+                    else np.random.default_rng(p.seed * 2000 + i).random(H) < p.enrol_frac)
+        dts.append(Transformer(i, area, np.array(tiers), np.array(crits), load, covered, unm, exempt, enrolled))
     f = Feeder(p, dts, temp, temp_fc)
     # ratings: typical evening peak over the training days times a margin
     for d in dts:
@@ -364,11 +371,17 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
                     off[j % n] = True
                     j += 1
                 ptr = j % n if off.any() else ptr
-            if capping and (k - SIM0) % cblock == 0:
-                kk = list(range(t, min(t + cblock, base + SIM1)))
+            if p.cap_minutes == 0:          # two limits: afternoon 15:00-18:00 and evening 18:00-23:00
+                new_block = k in (SIM0, EVE0)
+                blk_end = base + (EVE0 if k < EVE0 else SIM1)
+            else:
+                new_block = (k - SIM0) % cblock == 0
+                blk_end = min(t + cblock, base + SIM1)
+            if capping and new_block:
+                kk = list(range(t, blk_end))
                 Fdt = fc["dt_step"][:, kk]
                 Uns = fc["dt_unlimited_step"][:, kk] + np.array([
-                    (fc["home_step"][i][kk] * f.dts[i].exempt[None, :]).sum(axis=1) for i in range(n)])
+                    (fc["home_step"][i][kk] * ~f.dts[i].limitable[None, :]).sum(axis=1) for i in range(n)])
                 s = np.full(Fdt.shape, np.inf)
                 if grid_kw is not None:
                     budget = bud_fc(kk)[None, :]
@@ -407,6 +420,8 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
                     dm = np.where(L > 1e-9, 15.0, 0.0)
                     unm = 0.0
                 elif capping and np.isfinite(caps[i]).any():
+                    # a home that kept under its old limit may be over a lower new one: it can trip again
+                    state[i]["compliant"] &= ~(caps[i] < prev[i] - 1e-9)
                     served, basic, dm, tr = meter_step(L, b, caps[i], state[i], rng, p.response, p.reconnect_min / 15,
                                                         spike=1.0 if p.peak_ratio <= 1 else p.peak_ratio * rng.lognormal(0, 0.15, L.shape))
                 else:
@@ -453,7 +468,7 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
                 if staged:
                     # the controller does not see the live load: it uses the noon forecast of this
                     # transformer at this step (as for the evening limits), so it can still be wrong
-                    room = max(ratings[i] * (1 - fc["train_error"]) - fc["dt_step"][i, t], 0.0)
+                    room = max(ratings[i] * (1 - fc["train_error"]) - fc["dt_step"][i, t] * (1 + p.release_margin), 0.0)
                     got = min(q, room)
                 else:
                     got = q

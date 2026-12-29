@@ -108,7 +108,7 @@ def make_forecasts(f, frozen_from: int | None = None) -> dict:
     for dt in f.dts:
         m = metered(dt)
         out = np.zeros(dt.load.shape)
-        for d in range(LAG, p.days):
+        for d in range(LAG, dt.load.shape[0] // STEPS_PER_DAY):    # includes the extra day after the last test day
             out[d * STEPS_PER_DAY:(d + 1) * STEPS_PER_DAY] = _profile(m, d, frozen_from) * _factor(f, d, beta, frozen_from)
         home_step.append(out)
     ratios = audit_ratios(f)

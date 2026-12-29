@@ -8,10 +8,10 @@ import { useSim } from './useSim'
 
 const TABS = [
   ['feeder', 'Whole feeder (DISCOM)'],
-  ['discom', 'One transformer'],
-  ['operator', 'Co-op operator'],
-  ['household', 'Household messages'],
-  ['compare', 'Compare'],
+  ['household', "Family's messages"],
+  ['discom', 'Earlier: one transformer + battery'],
+  ['operator', 'Earlier: co-op operator'],
+  ['compare', 'Earlier: compare policies'],
 ] as const
 
 export default function App() {
@@ -24,8 +24,8 @@ export default function App() {
         <span className="brand">Feeder Flex</span>
         <span className="tag">{tab === 'feeder' ? 'Simulated feeder: 20 transformers' : `${meta?.feeder_label ?? 'Simulated feeder: 150 homes'} on one transformer`}</span>
         <span className="tag">Meters: {meta?.meter_source ?? '...'}</span>
-        <span className="tag">Solar: {st?.solar?.label ?? meta?.solar?.label ?? '...'}
-          {st?.solar?.label === 'public data' ? ' (PVGIS, Nashik 2020)' : ''}</span>
+        <span className="tag">Solar: {tab === 'feeder' ? 'PVGIS hourly, Nashik 2020' : <>{st?.solar?.label ?? meta?.solar?.label ?? '...'}
+          {st?.solar?.label === 'public data' ? ' (PVGIS, Nashik 2020)' : ''}</>}</span>
         <span className="sp" />
       </header>
       <nav className="tabs">

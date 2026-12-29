@@ -77,9 +77,12 @@ def money(r_none, r_feed):
     print(f"  For scale: the meter contractor's fee for the feeder's {r_none.get('homes', 3100)} meters is Rs"
           f" {v['meter_contractor_fee_per_feeder_year_rs']['low']:,} to {v['meter_contractor_fee_per_feeder_year_rs']['high']:,} a year")
     import numpy as np
-    hs, a150 = F.thermal(np.full(12, 150.0), 100.0, np.full(12, 38.0))
-    print(f"  Where ageing does matter: one 100 kVA DT at 150% for 3 hours at 38 C reaches a {hs.max():.0f} C hot spot"
-          f" and uses {a150:.0f} equivalent hours (Rs {a150 * v['ageing_cost_rs_per_equivalent_hour']:.0f}) in one evening.")
+    for pre, lab in ((70.0, "after 8 hours at 70%"), (150.0, "if it had been at 150% for hours already")):
+        ld = np.concatenate([np.full(32, pre), np.full(12, 150.0)])
+        hs, _ = F.thermal(ld, 100.0, np.full(44, 38.0))
+        a150 = float((2.0 ** ((hs[32:] - 98.0) / 6.0)).sum() * 0.25)
+        print(f"  One 100 kVA DT at 150% for 3 hours at 38 C, {lab}: hot spot {hs[32:].max():.0f} C, {a150:.1f} equivalent"
+              f" hours of life used (Rs {a150 * v['ageing_cost_rs_per_equivalent_hour']:.0f}).")
 
 
 if __name__ == "__main__":
@@ -87,10 +90,10 @@ if __name__ == "__main__":
     print(f"# FeederFlex feeder layer (synthetic): {len(r['transformers'])} transformers, {r['homes']} homes,"
           f" 14 training days + 14 test evenings\n{NOTE}")
     print(f"Solar: {r['solar']['label']}, plant {r['solar']['plant_kwp']} kWp at the substation.")
-    print("\nDefaults: equal 300 W lifeline for every home, limits fixed for 1 hour, 8 in 10 tripped homes then keep"
-          " under their limit, 2 min automatic reconnect, otherwise three tries and a 30 min lockout; 1% of homes on a"
-          " medical-device register are never limited; after 23:00 FeederFlex releases limits in steps that keep each"
-          " transformer under its rating, and 60% of deferred flexible energy comes back; during a shortage the"
+    print("\nDefaults: equal 300 W lifeline for every home, two limits per evening (15:00-18:00 and 18:00-23:00),"
+          " 8 in 10 tripped homes then keep under their limit until their limit drops, 2 min automatic reconnect, otherwise three tries and a 30 min lockout; 1% of homes on a"
+          " medical-device register are never limited; after 23:00 FeederFlex raises limits in steps from the noon"
+          " forecast (plus a 20% margin) so transformers stay under rating, and 60% of deferred flexible energy comes back; during a shortage the"
           " forecast uses the last week before the shortage; load the home meters miss is corrected with one ratio from"
           " the 11 kV feeder meter at the substation.")
     block("Shortage depth (power the feeder gets, as share of its typical evening peak)",
@@ -116,7 +119,7 @@ if __name__ == "__main__":
         ("half of homes comply", dict(response=0.5)),
         ("5 min reconnect", dict(reconnect_min=5)),
         ("15 min reconnect", dict(reconnect_min=15)),
-        ("one limit for the evening", dict(cap_minutes=300)),
+        ("limits change every hour", dict(cap_minutes=60)),
         ("2-hour cut blocks", dict(cut_minutes=120)),
         ("homes more unequal", dict(home_spread=0.8)),
         ("noisier load", dict(step_noise=0.5)),
@@ -131,6 +134,15 @@ if __name__ == "__main__":
         ("short peaks inside 15 min x1.6", dict(peak_ratio=1.6)),
     ])
     block("Other random feeders, budget 60%", [(f"seed {s}", dict(seed=s)) for s in (8, 9, 10)])
+    print("\n## After 23:00 on six feeders, budget 60%: transformer-minutes above rating 23:00-01:00")
+    for sd in (7, 8, 9, 10, 11, 12):
+        x = F.compare(F.FeederParams(budget_frac=0.6, seed=sd))["policies"]
+        y = F.compare(F.FeederParams(budget_frac=0.6, seed=sd, release_margin=0.0), policies=("feeder",))["policies"]
+        print(f"  seed {sd}: rotating cuts end {x['rotate']['after23']['dt_overload_min']:.1f}, all limits lift at once"
+              f" {x['feeder']['after23_if_instant']['dt_overload_min']:.1f}, staged {x['feeder']['after23']['dt_overload_min']:.1f}"
+              f" (no safety margin: {y['feeder']['after23']['dt_overload_min']:.1f}), kWh still waiting at 01:00"
+              f" {x['feeder']['after23']['still_waiting_kwh_at_01']:.0f}")
+    print("  The staged release adds a 20% margin to the noon forecast before giving room (chosen on seeds 7 to 10).")
     rn = F.compare(F.FeederParams(budget_frac=None))
     print("\n## No shortage: only transformer overloads (the warning sets the limits)\n" + HDR)
     for pol, res in rn["policies"].items():
@@ -143,6 +155,9 @@ if __name__ == "__main__":
         ("no budget, 10% unmet., DT audit", dict(budget_frac=None, unmetered_frac=0.1, audit="dt")),
         ("heavily loaded DTs (0.85-1.0)", dict(budget_frac=None, rating_margin=(0.85, 1.0))),
         ("overloaded DTs (0.7-0.9)", dict(budget_frac=None, rating_margin=(0.7, 0.9))),
+        ("opt-in contract, half of homes", dict(budget_frac=None, enrol_frac=0.5)),
+        ("opt-in contract, 1 in 4 homes", dict(budget_frac=None, enrol_frac=0.25)),
+        ("opt-in contract, 1 in 10 homes", dict(budget_frac=None, enrol_frac=0.1)),
     ])
     print("  Heavily loaded / overloaded: transformer ratings set at 0.85-1.0 or 0.7-0.9 times the typical evening peak"
           " (instead of 1.0-1.2), so overloads are frequent and larger.")

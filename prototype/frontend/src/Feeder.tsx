@@ -11,7 +11,7 @@ const FPOL_SHORT: Record<string, string> = {
 }
 const AREAS = ['poorer area', 'mixed area', 'richer area']
 
-type Opt = { budget: number; response: number; reconnect: number; cut: number; lifeline: number; coverage: number; solar: number; june: number; shift: number }
+type Opt = { budget: number; response: number; reconnect: number; cut: number; lifeline: number; coverage: number; solar: number; june: number; shift: number; enrol: number }
 
 function Chips({ label, value, opts, on }: { label: string; value: number; opts: [number, string][]; on: (v: number) => void }) {
   return (
@@ -32,10 +32,16 @@ function avg(o: Any, k: string): number {
 }
 
 export default function Feeder() {
-  const [o, setO] = useState<Opt>({ budget: 0, response: 0.8, reconnect: 2, cut: 60, lifeline: 300, coverage: 100, solar: 100, june: 0, shift: 0 })
+  const [o, setO] = useState<Opt>({ budget: 0, response: 0.8, reconnect: 2, cut: 60, lifeline: 300, coverage: 100, solar: 100, june: 0, shift: 0, enrol: 100 })
   const [got, setGot] = useState<{ q: string; r?: Any; err?: string } | null>(null)
   const [last, setLast] = useState<Any>(null)
-  const q = new URLSearchParams({ budget_pct: String(o.budget), response: String(o.response), reconnect_min: String(o.reconnect), cut_minutes: String(o.cut), lifeline_w: String(o.lifeline), coverage_pct: String(o.coverage), solar_pct: String(o.solar), solar_month: o.june ? 'jun' : 'apr', shift_pct: String(o.shift) }).toString()
+  const [two, setTwo] = useState<{ hot?: Any; short?: Any }>({})
+  useEffect(() => {
+    // headline for both evenings with default settings, shown above the controls
+    api.feeder('budget_pct=0').then((x) => setTwo((t) => ({ ...t, hot: x }))).catch(() => {})
+    api.feeder('budget_pct=60').then((x) => setTwo((t) => ({ ...t, short: x }))).catch(() => {})
+  }, [])
+  const q = new URLSearchParams({ budget_pct: String(o.budget), response: String(o.response), reconnect_min: String(o.reconnect), cut_minutes: String(o.cut), lifeline_w: String(o.lifeline), coverage_pct: String(o.coverage), solar_pct: String(o.solar), solar_month: o.june ? 'jun' : 'apr', shift_pct: String(o.shift), enrol_pct: String(o.enrol) }).toString()
   useEffect(() => {
     let live = true
     api.feeder(q).then((x) => { if (live) { setGot({ q, r: x }); setLast(x) } }).catch((e) => { if (live) setGot({ q, err: String(e) }) })
@@ -94,8 +100,20 @@ export default function Feeder() {
           transformers off: every limit includes the same 300 W lifeline (lights, fans, phone charging) and heavy
           appliances wait. All {r?.homes ? r.homes.toLocaleString('en-IN') : ''} homes, their loads and the weather are simulated.
         </div>
+        {(two.hot || two.short) && (
+          <div className="grid g4" style={{ marginTop: 8 }}>
+            {two.hot && <Kpi label="Hot evening (common): minutes transformers are over rating" value={`${fmt(two.hot.policies.none.dt_overload_min)} → ${fmt(two.hot.policies.feeder.dt_overload_min)}`}
+              sub="per evening, 20 transformers added up; no control, then FeederFlex" cls="ok" />}
+            {two.hot && <Kpi label="Hot evening: noon warning on unseen days" value={`${two.hot.warning.model.caught} of ${two.hot.warning.overloads}`}
+              sub={`overloads caught; yesterday's peak caught ${two.hot.warning.yesterday.caught}`} />}
+            {two.short && <Kpi label="Short evening (stress test, 6 for 10): dark per home" value={`${fmt(avg(two.short.policies.rotate, 'total_dark_min'))} → ${fmt(avg(two.short.policies.feeder, 'total_dark_min'), 1)} min`}
+              sub="rotating cuts, then FeederFlex" cls="ok" />}
+            {two.short && <Kpi label="Short evening: medical-device homes" value={`${fmt(two.short.policies.rotate.exempt_homes_dark_min)} → ${fmt(two.short.policies.feeder.exempt_homes_dark_min)} min`}
+              sub="dark per evening; their meters are never limited" cls="ok" />}
+          </div>
+        )}
         <div style={{ marginTop: 8 }}>
-          <Chips label="Tonight" value={o.budget}
+          <Chips label="Explore tonight" value={o.budget}
             opts={[[0, 'Hot evening, enough power (common)'], [80, 'Short evening: 8 units for 10 needed'], [60, 'Stress test: 6 for 10'], [45, '4.5 for 10']]} on={(v) => setO({ ...o, budget: v })} />
         </div>
       </div>
@@ -138,6 +156,8 @@ export default function Feeder() {
               opts={[[0, 'April, sunny'], [1, 'June, cloudy']]} on={(v) => setO({ ...o, june: v })} />
             <Chips label="Homes that move heavy use to the afternoon" value={o.shift}
               opts={[[0, 'None'], [20, '20% of it']]} on={(v) => setO({ ...o, shift: v })} />
+            {!shortage && <Chips label="Homes signed up to the opt-in contract (hot evening)" value={o.enrol}
+              opts={[[100, 'All'], [50, 'Half'], [25, '1 in 4']]} on={(v) => setO({ ...o, enrol: v })} />}
             {shortage && <Chips label="Rotating cut length" value={o.cut}
               opts={[[60, '1 hour'], [120, '2 hours']]} on={(v) => setO({ ...o, cut: v })} />}
             </div>
@@ -301,7 +321,7 @@ export default function Feeder() {
               </div>}
             </div>
           </div>
-          <FeederNotices watts={shown.lifeline_kw ? Math.round(shown.lifeline_kw * 1000) : 300} mode={shortage ? 'shortage' : 'overload'} />
+          <FeederNotices watts={shown.lifeline_kw ? Math.round(shown.lifeline_kw * 1000) : 300} mode={shortage ? 'shortage' : 'overload'} reconnect={shown.reconnect_min ?? 2} />
         </>
       )}
     </div>
