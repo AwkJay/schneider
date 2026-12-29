@@ -35,10 +35,12 @@ def evening_peaks(series: np.ndarray, days: int) -> np.ndarray:
     return series[:days * STEPS_PER_DAY].reshape(days, STEPS_PER_DAY)[:, EVE0:EVE1].max(axis=1)
 
 
-def _profile(load: np.ndarray, d: int) -> np.ndarray:
-    """Mean of the last LAG days, same step, per home. load (T, H) -> (96, H)."""
-    a = (d - LAG) * STEPS_PER_DAY
-    return load[a:d * STEPS_PER_DAY].reshape(LAG, STEPS_PER_DAY, -1).mean(axis=0)
+def _profile(load: np.ndarray, d: int, frozen_from: int | None = None) -> np.ndarray:
+    """Mean of the LAG days before day d (or before `frozen_from` if that is earlier), same
+    step, per home. load (T, H) -> (96, H)."""
+    e = d if frozen_from is None else min(d, frozen_from)
+    a = (e - LAG) * STEPS_PER_DAY
+    return load[a:e * STEPS_PER_DAY].reshape(LAG, STEPS_PER_DAY, -1).mean(axis=0)
 
 
 HEAT_BASE_C = 33.0
@@ -48,16 +50,44 @@ def _heat(t):
     return np.clip(np.asarray(t, float) - HEAT_BASE_C, 0, None)
 
 
-def _factor(f, d, beta):
-    return (1 + beta * _heat(f.temp_fc[d])) / (1 + beta * _heat(f.temp[d - LAG:d]).mean())
+def _factor(f, d, beta, frozen_from=None):
+    e = d if frozen_from is None else min(d, frozen_from)
+    return (1 + beta * _heat(f.temp_fc[d])) / (1 + beta * _heat(f.temp[e - LAG:e]).mean())
+
+
+def metered(dt) -> np.ndarray:
+    """What the smart meters record: (T, H) with zeros for homes without a working meter."""
+    return dt.load * dt.covered[None, :]
+
+
+def _eve_energy(series, days):
+    return np.array([series[d * STEPS_PER_DAY + EVE0:d * STEPS_PER_DAY + EVE1].sum() for d in days])
+
+
+def audit_ratios(f) -> np.ndarray:
+    """Per DT: true evening energy over metered evening energy on the training days.
+    'feeder': one ratio for all DTs from the substation feeder meter (RDSS feeder meters);
+    'dt': one per DT, which needs a DT meter or an energy audit; 'none': 1.0."""
+    days = np.arange(f.p.train_days)
+    n = len(f.dts)
+    if f.p.audit == "none":
+        return np.ones(n)
+    if f.p.audit == "feeder":
+        tl = _eve_energy(sum(dt.true_load() for dt in f.dts), days)
+        m = _eve_energy(sum(metered(dt).sum(axis=1) for dt in f.dts), days)
+        return np.full(n, float(np.median(tl / np.maximum(m, 1e-9))))
+    return np.array([float(np.median(_eve_energy(dt.true_load(), days) /
+                                     np.maximum(_eve_energy(metered(dt).sum(axis=1), days), 1e-9))) for dt in f.dts])
 
 
 def fit_weather(f) -> tuple[float, float]:
     """Pooled beta (grid search, least squares on evening peaks) and the median relative
     error e of the resulting forecast, both on training days only."""
     days = range(LAG, f.p.train_days)
-    prof = np.array([[_profile(dt.load, d).sum(axis=1)[EVE0:EVE1].max() for d in days] for dt in f.dts])
-    act = np.array([evening_peaks(dt.load.sum(axis=1), f.p.days)[LAG:f.p.train_days] for dt in f.dts])
+    ratios = audit_ratios(f)
+    prof = np.array([[_profile(metered(dt), d).sum(axis=1)[EVE0:EVE1].max() * r for d in days]
+                     for dt, r in zip(f.dts, ratios)])
+    act = np.array([evening_peaks(dt.true_load(), f.p.days)[LAG:f.p.train_days] for dt in f.dts])
     best = None
     for beta in np.linspace(0, 0.15, 151):
         fcp = prof * np.array([_factor(f, d, beta) for d in days])[None, :]
@@ -67,22 +97,27 @@ def fit_weather(f) -> tuple[float, float]:
     return float(best[1]), best[2]
 
 
-def make_forecasts(f) -> dict:
+def make_forecasts(f, frozen_from: int | None = None) -> dict:
+    """Noon forecasts for every home and step. frozen_from: during a shortage the meters
+    of limited evenings show limited, not true, demand, so the history window stops at
+    the first shortage day."""
     p = f.p
     beta, err = fit_weather(f)
-    T = f.T
     home_step = []
     for dt in f.dts:
-        out = np.full(dt.load.shape, np.nan)
+        m = metered(dt)
+        out = np.zeros(dt.load.shape)
         for d in range(LAG, p.days):
-            out[d * STEPS_PER_DAY:(d + 1) * STEPS_PER_DAY] = _profile(dt.load, d) * _factor(f, d, beta)
+            out[d * STEPS_PER_DAY:(d + 1) * STEPS_PER_DAY] = _profile(m, d, frozen_from) * _factor(f, d, beta, frozen_from)
         home_step.append(out)
-    dt_step = np.array([h.sum(axis=1) for h in home_step])
-    dt_basic = np.array([(h * dt.crit[None, :]).sum(axis=1) for h, dt in zip(home_step, f.dts)])
-    feeder = sum(dt.load.sum(axis=1) for dt in f.dts)
+    ratios = audit_ratios(f)
+    metered_dt = np.array([h.sum(axis=1) for h in home_step])
+    dt_step = metered_dt * ratios[:, None]
+    feeder = sum(dt.true_load() for dt in f.dts)
     ref = float(np.median(evening_peaks(feeder, p.days)[:p.train_days]))
-    return dict(beta=beta, train_error=err, home_step=home_step, dt_step=dt_step, dt_basic_step=dt_basic,
-                feeder_ref_peak=ref, T=T)
+    return dict(beta=beta, train_error=err, home_step=home_step, dt_step=dt_step,
+                dt_unlimited_step=dt_step - metered_dt, audit_ratio=ratios,
+                feeder_ref_peak=ref, frozen_from=frozen_from, T=f.T)
 
 
 def _scores(warn: np.ndarray, actual: np.ndarray) -> dict:
@@ -100,13 +135,17 @@ def evaluate_warning(f, fc: dict) -> dict:
     test = np.arange(p.train_days, p.days)
     ratings = np.array([dt.rating_kw for dt in f.dts])
     thr = (1 - fc["train_error"]) * ratings[:, None]
-    act = np.array([evening_peaks(dt.load.sum(axis=1), p.days) for dt in f.dts])      # (n, days)
+    act = np.array([evening_peaks(dt.true_load(), p.days) for dt in f.dts])            # (n, days)
+    met = np.array([evening_peaks(metered(dt).sum(axis=1), p.days) * r for dt, r in zip(f.dts, fc["audit_ratio"])])
     fcp = fc["dt_step"][:, :p.days * STEPS_PER_DAY].reshape(len(f.dts), p.days, STEPS_PER_DAY)[:, :, EVE0:EVE1].max(axis=2)
-    nowx = np.array([[_profile(dt.load, d).sum(axis=1)[EVE0:EVE1].max() for d in test] for dt in f.dts])
+    nowx = np.array([[_profile(metered(dt), d).sum(axis=1)[EVE0:EVE1].max() * r for d in test]
+                     for dt, r in zip(f.dts, fc["audit_ratio"])])
+    yw = met[:, test - 1] * np.array([_factor(f, d, fc["beta"]) for d in test])[None, :]
     actual = act[:, test] > ratings[:, None]
     model = fcp[:, test] > thr
-    yesterday = act[:, test - 1] > thr
+    yesterday = met[:, test - 1] > ratings[:, None]
     no_weather = nowx > thr
+    yest_weather = yw > thr
     err = np.abs(fcp[:, test] - act[:, test]) / act[:, test]
     over_pct = (act[:, test] / ratings[:, None] - 1)[actual] * 100
     d_last = p.days - 1
@@ -119,6 +158,8 @@ def evaluate_warning(f, fc: dict) -> dict:
         test_days=int(len(test)), transformer_evenings=int(actual.size), overloads=int(actual.sum()),
         overload_size_pct_median=float(np.median(over_pct)) if len(over_pct) else 0.0,
         model=_scores(model, actual), yesterday=_scores(yesterday, actual), no_weather=_scores(no_weather, actual),
+        yesterday_weather=_scores(yest_weather, actual),
+        peak_load_pct_max=float((act[:, test] / ratings[:, None]).max() * 100),
         peak_error_pct_median=float(np.median(err) * 100),
         lead_time_h=6.0, weather_beta=fc["beta"], warn_margin_pct=fc["train_error"] * 100,
         last_day=dict(day=int(d_last + 1), temp_c=round(float(f.temp[d_last]), 1),

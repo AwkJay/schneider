@@ -201,20 +201,22 @@ _FEEDER_LOCK = threading.Lock()
 @app.get("/api/feeder")
 def feeder(budget_pct: Optional[int] = Query(60), seed: int = Query(7, ge=0, le=999),
            response: float = Query(0.8, ge=0.0, le=1.0), reconnect_min: float = Query(5.0, ge=0.0, le=15.0),
-           cut_minutes: int = Query(60, ge=15, le=240)):
-    """Feeder layer: 20 transformers, rotating cuts vs meter caps, and the overload warning.
-    budget_pct: evening feeder budget as % of the typical feeder peak; 0 or missing = no shortage."""
-    if budget_pct is not None and budget_pct != 0 and not 20 <= budget_pct <= 100:
-        raise HTTPException(422, "budget_pct must be 20 to 100, or 0 for no shortage")
+           cut_minutes: int = Query(60, ge=15, le=240), lifeline_w: int = Query(300, ge=100, le=1000),
+           coverage_pct: int = Query(100, ge=50, le=100)):
+    """Feeder layer: 20 transformers, rotating cuts vs meter limits, and the overload warning.
+    budget_pct: evening feeder budget as % of the typical feeder peak, 40 to 100; 0 or missing = no shortage."""
+    if budget_pct and not 40 <= budget_pct <= 100:
+        raise HTTPException(422, "budget_pct must be 40 to 100, or 0 for no shortage")
     if cut_minutes % 15:
         raise HTTPException(422, "cut_minutes must be a multiple of 15")
     frac = None if not budget_pct else budget_pct / 100
-    key = (frac, seed, round(response, 3), round(reconnect_min, 2), cut_minutes)
+    key = (frac, seed, float(response), float(reconnect_min), cut_minutes, lifeline_w, coverage_pct)
     with _FEEDER_LOCK:
         hit = _FEEDER_CACHE.get(key)
     if hit is None:
         hit = FD.compare(FD.FeederParams(budget_frac=frac, seed=seed, response=response,
-                                         reconnect_min=reconnect_min, cut_minutes=cut_minutes))
+                                         reconnect_min=reconnect_min, cut_minutes=cut_minutes,
+                                         lifeline_kw=lifeline_w / 1000, coverage=coverage_pct / 100))
         with _FEEDER_LOCK:
             if len(_FEEDER_CACHE) > 64:
                 _FEEDER_CACHE.clear()
@@ -226,7 +228,7 @@ def feeder(budget_pct: Optional[int] = Query(60), seed: int = Query(7, ge=0, le=
 def warm():
     def _w():
         try:
-            feeder(60, 7, 0.8, 5.0, 60)
+            feeder(60, 7, 0.8, 5.0, 60, 300, 100)
             C.compare(_start_params())
         except Exception:
             pass

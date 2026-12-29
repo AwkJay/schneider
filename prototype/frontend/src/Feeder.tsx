@@ -10,7 +10,7 @@ const FPOL_SHORT: Record<string, string> = {
 }
 const AREAS = ['poorer area', 'mixed area', 'richer area']
 
-type Opt = { budget: number; response: number; reconnect: number; cut: number }
+type Opt = { budget: number; response: number; reconnect: number; cut: number; lifeline: number; coverage: number }
 
 function Chips({ label, value, opts, on }: { label: string; value: number; opts: [number, string][]; on: (v: number) => void }) {
   return (
@@ -31,19 +31,21 @@ function avg(o: Any, k: string): number {
 }
 
 export default function Feeder() {
-  const [o, setO] = useState<Opt>({ budget: 60, response: 0.8, reconnect: 5, cut: 60 })
+  const [o, setO] = useState<Opt>({ budget: 60, response: 0.8, reconnect: 5, cut: 60, lifeline: 300, coverage: 100 })
   const [got, setGot] = useState<{ q: string; r?: Any; err?: string } | null>(null)
-  const q = new URLSearchParams({ budget_pct: String(o.budget), response: String(o.response), reconnect_min: String(o.reconnect), cut_minutes: String(o.cut) }).toString()
+  const [last, setLast] = useState<Any>(null)
+  const q = new URLSearchParams({ budget_pct: String(o.budget), response: String(o.response), reconnect_min: String(o.reconnect), cut_minutes: String(o.cut), lifeline_w: String(o.lifeline), coverage_pct: String(o.coverage) }).toString()
   useEffect(() => {
     let live = true
-    api.feeder(q).then((x) => { if (live) setGot({ q, r: x }) }).catch((e) => { if (live) setGot({ q, err: String(e) }) })
+    api.feeder(q).then((x) => { if (live) { setGot({ q, r: x }); setLast(x) } }).catch((e) => { if (live) setGot({ q, err: String(e) }) })
     return () => { live = false }
   }, [q])
   const fresh = got?.q === q
-  const r: Any = fresh ? got?.r : null
-  const msg = !fresh ? 'Simulating 20 transformers and 3,100 homes over 14 evenings, a few seconds.' : (got?.err ?? '')
+  const r: Any = fresh && got?.r ? got.r : last
+  const msg = !fresh ? (last ? 'Updating for the new settings, a few seconds. The numbers below are from the last settings.' : 'Simulating the feeder over 14 evenings, a few seconds.') : (got?.err ?? '')
+  const shown: Any = r?.params ?? {}
   const pols: string[] = r ? Object.keys(r.policies) : []
-  const shortage = o.budget > 0
+  const shortage = shown.budget_frac != null
   const base = r?.policies?.[shortage ? 'rotate' : 'none']
   const ff = r?.policies?.feeder
   const w = r?.warning
@@ -76,16 +78,21 @@ export default function Feeder() {
       <div className="card">
         <h2>One feeder, 20 transformers: predict at noon, share fairly in the evening</h2>
         <div className="note" style={{ marginTop: 4 }}>
-          1. At 12:00 FeederFlex forecasts each transformer's evening peak from yesterday's home smart-meter readings and
-          the weather forecast, and warns which ones will go over their rating. 2. When the feeder gets less power than
-          it needs, it does not switch whole transformers off in turn. It sets a power limit on every home's smart meter,
-          so lights, fan and fridge stay on everywhere and heavy appliances wait. Warned transformers are kept under their
-          rating the same way. All homes, loads and weather here are simulated.
+          1. At 12:00 FeederFlex forecasts each transformer's evening peak from the home smart meters' readings and the
+          weather forecast, and warns which ones will overload. 2. When the feeder gets less power than it needs, it does
+          not switch whole transformers off in turn. It sets a limit on every home's smart meter: every home keeps the same
+          lifeline (300 W: lights, fans, phone charging, a small fridge) and the rest is shared. Heavy appliances wait.
+          Warned transformers are kept under their rating the same way. All {r?.homes ? r.homes.toLocaleString('en-IN') : ''} homes,
+          their loads and the weather here are simulated.
         </div>
       </div>
       <div className="card presetbar grid" style={{ gap: 8 }}>
-        <Chips label="Power the feeder gets in the evening" value={o.budget}
-          opts={[[0, 'Enough (overloads only)'], [80, '80% of need'], [60, '60%'], [45, '45%']]} on={(v) => setO({ ...o, budget: v })} />
+        <Chips label="Power the feeder gets in the evening, for every 10 units it needs" value={o.budget}
+          opts={[[0, 'Enough (overloads only)'], [80, '8 units'], [60, '6 units'], [45, '4.5 units']]} on={(v) => setO({ ...o, budget: v })} />
+        <Chips label="Lifeline every home keeps" value={o.lifeline}
+          opts={[[300, '300 W'], [500, '500 W']]} on={(v) => setO({ ...o, lifeline: v })} />
+        <Chips label="Homes with a working smart meter" value={o.coverage}
+          opts={[[100, 'All'], [75, '3 in 4']]} on={(v) => setO({ ...o, coverage: v })} />
         <Chips label="Homes that keep under their limit after a trip" value={o.response}
           opts={[[0.8, '8 in 10'], [0.5, '5 in 10']]} on={(v) => setO({ ...o, response: v })} />
         <Chips label="Meter reconnects after a trip in" value={o.reconnect}
@@ -97,20 +104,20 @@ export default function Feeder() {
       {r && (
         <>
           <div className="grid g4">
-            <Kpi label={shortage ? 'Dark per home, rotating cuts' : 'Transformers over rating, no control'}
+            <Kpi label={shortage ? 'Dark per home, rotating cuts' : 'Minutes transformers overload, no control'}
               value={shortage ? `${fmt(avg(base, 'total_dark_min'))} min` : `${fmt(base.dt_overload_min)} min`}
-              sub={shortage ? 'per evening, average over all homes' : 'transformer-minutes per evening, all 20'} cls="bad" />
-            <Kpi label={shortage ? 'Dark per home, FeederFlex' : 'Transformers over rating, FeederFlex'}
-              value={shortage ? `${fmt(avg(ff, 'total_dark_min'))} min` : `${fmt(ff.dt_overload_min)} min`}
-              sub={shortage ? 'per evening; basic load first everywhere' : 'limits only on warned transformers'} cls="ok" />
+              sub={shortage ? 'per evening, the same for every home' : `per evening, all ${r.transformers.length} transformers added up`} cls="bad" />
+            <Kpi label={shortage ? 'Dark per home, FeederFlex' : 'Minutes transformers overload, FeederFlex'}
+              value={shortage ? `${fmt(avg(ff, 'total_dark_min'))} min` : `${fmt(ff.dt_overload_min, 1)} min`}
+              sub={shortage ? `poorest ${fmt(ff.tiers[TIERS[0]].total_dark_min)}, richest ${fmt(ff.tiers[TIERS[3]].total_dark_min)} min per evening` : 'limits only where the noon warning says'} cls="ok" />
             <Kpi label="Poorest homes, basic load lost" value={`${fmt(ff.tiers[TIERS[0]].dark_min)} min`}
               sub={shortage ? `rotating cuts: ${fmt(base.tiers[TIERS[0]].dark_min)} min per evening` : 'per evening, FeederFlex'} />
             <Kpi label="Meter trips per home" value={fmt(avg(ff, 'trips_per_evening'), 1)}
-              sub="per evening, the cost of limits that guess loads" cls={avg(ff, 'trips_per_evening') > 3 ? 'warn' : ''} />
+              sub={`per evening; ${fmt(ff.homes_dark_over_30_min_pct)}% of homes dark over 30 min`} cls={avg(ff, 'trips_per_evening') > 3 ? 'warn' : ''} />
           </div>
           <div className="card">
             <h2>Noon warning for tonight, day {w.last_day.day} (forecast {w.last_day.temp_fc_c} °C, actual {w.last_day.temp_c} °C)</h2>
-            <div className="note">Each box is one transformer: forecast evening peak as % of its rating. Red: warned. A cross marks the ones that did go over.</div>
+            <div className="note">Each box is one transformer: forecast evening peak as % of its rating. Boxes marked Warning get limits tonight. "Went over" marks the ones that did.</div>
             <div className="tiles" style={{ marginTop: 8 }}>
               {tiles.map((t) => {
                 const pct = (t.forecast_peak_kw / t.rating_kw) * 100
@@ -118,7 +125,8 @@ export default function Feeder() {
                   <div key={t.idx} className={`tile ${t.warn ? 'tw' : ''}`} title={`${t.area}: rating ${t.rating_kw} kW, forecast ${t.forecast_peak_kw} kW, actual ${t.actual_peak_kw} kW`}>
                     <b>DT {t.idx + 1}</b>
                     <span>{fmt(pct)}%</span>
-                    <small>{t.area.split(' ')[0]}{t.overloaded ? ' ✕' : ''}</small>
+                    <small>{t.warn ? 'Warning' : 'OK'} · {t.area.split(' ')[0]}</small>
+                    {t.overloaded && <small className="bad">Went over</small>}
                   </div>
                 )
               })}
@@ -151,7 +159,7 @@ export default function Feeder() {
                   </BarChart>
                 </ResponsiveContainer>
               </div>
-              <div className="note">Splitting the budget per transformer leaves poorer areas darker, because their transformers have less room above basic load. Sharing across the feeder evens this out.</div>
+              <div className="note">Splitting the power per transformer leaves poorer areas darker, because their transformers have less room above the lifeline. Sharing across the feeder protects them. With an equal lifeline, richer homes trip more: their fridge and fans can be above it.</div>
             </div>
           </div>
           <div className="grid g2">
@@ -162,13 +170,15 @@ export default function Feeder() {
                 <tbody>
                   {sc('model', 'FeederFlex: meters + weather')}
                   {sc('yesterday', 'Yesterday was over')}
+                  {sc('yesterday_weather', 'Yesterday x weather')}
                   {sc('no_weather', 'Meters, no weather')}
                 </tbody>
               </table>
               <div className="note" style={{ marginTop: 6 }}>
                 {w.transformer_evenings} transformer-evenings, median overload {fmt(w.overload_size_pct_median, 1)}% above rating,
                 median forecast error {fmt(w.peak_error_pct_median, 1)}%. Warning comes 6 hours ahead; a meter on the
-                transformer itself would see every overload but only as it happens.
+                transformer itself would see every overload but only as it happens. These overloads are mild; transformer
+                failures are not modelled.
               </div>
             </div>
             <div className="card">
@@ -188,11 +198,23 @@ export default function Feeder() {
                 </tbody>
               </table>
               <div className="note" style={{ marginTop: 6 }}>
-                Per home per evening. Over rating: transformer-minutes per evening above rating, all 20 transformers.
-                Most of the gain over rotating cuts comes from using meter limits at all; the feeder-wide split adds fairness between areas.
+                Per home per evening. Over rating: minutes per evening transformers are overloaded, all added up.
+                Most of the gain over rotating cuts comes from using meter limits at all; sharing across the feeder adds
+                protection for poorer areas.
               </div>
             </div>
           </div>
+          {shortage && (
+            <div className="card">
+              <h2>What a home is told at noon</h2>
+              <div className="note" style={{ marginTop: 4 }}>
+                SMS and voice message (draft): "Power is short tonight. From 6 pm to 11 pm your meter limit is
+                {' '}{shown.lifeline_kw ? Math.round(shown.lifeline_kw * 1000) : 300} W or more. Lights, fans and phone
+                charging stay on. Please run the pump, iron or geyser before 6 pm. If the meter switches off, turn the heavy
+                appliance off and power comes back in 5 minutes." The household app shows the same notice.
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

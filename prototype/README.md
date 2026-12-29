@@ -16,7 +16,7 @@ The controller keeps feeder import under the evening limit, runs the shared batt
 
 Or with Docker: `docker build -t feederflex . && docker run -p 8000:8000 feederflex`.
 
-Tests: `cd backend && ../.venv/bin/python -m pytest` (51 tests, about 80 s). Frontend dev: `cd frontend && npm run dev` (proxies /api to port 8000).
+Tests: `cd backend && ../.venv/bin/python -m pytest` (58 tests, about 80 s). Frontend dev: `cd frontend && npm run dev` (proxies /api to port 8000).
 
 ## Architecture
 
@@ -30,7 +30,7 @@ backend/feederflex/
   metrics.py     dark minutes per tier, ENS, fairness gap, interruptions, import vs limit
   economics.py   fee Rs50 + Rs3.97/unit, per-tier monthly bill with PM Surya Ghar CFA case
   compare.py     all-policy comparison and evening-limit sweep (sweep_cache.json is precomputed)
-  feeder.py      whole feeder: 20 transformers, home-by-home meter limits with trips, rotating cuts for comparison
+  feeder.py      whole feeder: 20 transformers, home-by-home meter limits (equal lifeline, trips, lockout), rotating cuts
   forecast.py    noon forecast of each transformer's evening peak from home meter data and weather; overload warning
   api.py         FastAPI app, also serves frontend/dist
 frontend/        Vite + React + TypeScript + Recharts: Whole feeder, One transformer, Co-op operator, Household app (English/Marathi), Compare
@@ -44,7 +44,7 @@ Fail-safe: `POST /api/sim/fault {"active": true}` takes the controller down. The
 
 ### Whole feeder (synthetic, 20 transformers, 3,100 homes, 14 test evenings)
 
-At a feeder budget of 60% of the typical evening peak: rotating transformer cuts leave every home dark about 75 minutes per evening. Meter limits split per transformer: about 13 minutes. FeederFlex, sharing across the feeder: 10 to 14 minutes, the poorer area 15 instead of 20, and no transformer above its rating. The cost is 2 to 3 meter trips per home per evening. The noon warning caught 124 of 187 overloads (66%) on unseen days across six feeders, with 65 false alarms; "yesterday was over" caught 34 with 265 false alarms. Details and limits: `docs/RESULTS.md`, Update 3, and `docs/feeder_results.txt`.
+At a feeder budget of 60% of the typical evening peak: rotating transformer cuts leave every home dark about 76 minutes per evening. FeederFlex, with an equal 300 W lifeline for every home and sharing across the feeder: 13 minutes on average (poorest homes 5, richest 26), the poorer area 10 instead of 20 when the budget is split per transformer, and no transformer above its rating. Basic load lost falls from 90 to 20 minutes for the poorest homes and to 66 for the richest. The cost is about 2 meter trips per home per evening, and 12% of homes are still dark more than 30 minutes. The noon warning caught 98 of 138 overloads (71%) on unseen days across six feeders, with 63 false alarms. The controller uses only meter totals, the feeder meter, weather and ratings, not each home's hidden basic share. Details and limits: `docs/RESULTS.md`, Update 3, and `docs/feeder_results.txt`.
 
 ### One transformer with a co-op battery
 
@@ -84,7 +84,7 @@ The evening-limit sweep (14, 20, 25, 30, 40, 50 kW) is in `docs/RESULTS.md`.
 
 ## Honest limits
 
-- Whole feeder: all homes, loads, weather and transformer ratings are synthetic. The heat effect was built into the data and the forecast assumes one, so the warning needs real meter data to validate. No MERC order approving load limits on homes was found; FeederFlex needs one (a pilot under the DISCOM's demand-side management or a regulatory sandbox is the route to ask for).
+- Whole feeder: all homes, loads, weather and transformer ratings are synthetic. The heat effect was built into the data and the forecast assumes one, so the warning needs real meter data to validate. Overloads are mild and transformer failures are not modelled. No MERC order approving load limits on homes was found; FeederFlex needs one (the route to ask: an order under Section 23 of the Electricity Act for a pilot feeder, EVIDENCE.md rows 27 to 29). Farm-pump transformers are outside RDSS smart metering.
 
 - Forecast is exact by default. Set `forecast_noise` (Operator view: Forecast error) to add a load bias, per-step error and a solar bias; the controller then corrects its plan in real time. The grey band on the DISCOM chart is an assumed plus or minus 8%, for display only.
 - Voltage and phase balance: `cd backend && ../.venv/bin/python scripts/lv_check.py` runs a 3-phase power flow on an assumed LV network (needs `pip install -r requirements-lv.txt`).

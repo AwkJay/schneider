@@ -398,60 +398,81 @@ Deferred pumps, geysers and ACs are counted as not served, not moved (only EV an
 
 ## Update 3, 29 Dec 2026: the whole feeder (fair sharing across 20 transformers, and a noon overload warning)
 
-New code: `backend/feederflex/feeder.py`, `forecast.py`, `scripts/results_feeder.py`, `tests/test_feeder.py`, API `GET /api/feeder`, and the first tab in the app ("Whole feeder (DISCOM)"). Full tables: `docs/feeder_results.txt` (`cd backend && PYTHONPATH=. ../.venv/bin/python scripts/results_feeder.py`, about 25 s).
+New code: `backend/feederflex/feeder.py`, `forecast.py`, `scripts/results_feeder.py`, `tests/test_feeder.py`, API `GET /api/feeder`, and the first tab in the app ("Whole feeder (DISCOM)"). Full tables: `docs/feeder_results.txt` (`cd backend && PYTHONPATH=. ../.venv/bin/python scripts/results_feeder.py`, about 45 s). This version was rebuilt after a second independent review (four reviewers, 59 to 69 out of 100; their reports are not in the repo). What changed because of it is listed at the end.
 
-**Set-up (all synthetic).** One 11 kV feeder with 20 transformers and 3,100 homes, one third each in poorer, mixed and richer areas. Each home is simulated on its own: the four tiers' load profiles from `scenario.py`, a lognormal home size (sigma 0.5), lognormal 15-minute noise (sigma 0.3) and a heat effect above 33 °C that is larger for richer homes (assumed). 28 hot-season days: 14 to fit the forecast, 14 test evenings (18:00 to 23:00) that are scored. Transformer rating = its typical evening peak on the training days times 1.0 to 1.2, so some transformers run near their limit, as many Indian ones do.
+**Set-up (all synthetic).** One 11 kV feeder with 20 transformers and 3,100 homes, one third each in poorer, mixed and richer areas. Each home is simulated on its own: the four tiers' load profiles from `scenario.py`, a lognormal home size (sigma 0.5), lognormal 15-minute noise (sigma 0.3) and a heat effect above 33 °C that is larger for richer homes (assumed). 28 hot-season days: 14 to fit the forecast, 14 test evenings (18:00 to 23:00) that are scored. Transformer rating = its typical evening peak on the training days times 1.0 to 1.2, in kW (a real rating is in kVA; power factor is not modelled).
+
+**What the controller may use.** Only what a DISCOM has: each smart meter's past 15-minute total readings, the 11 kV feeder meter at the substation, the weather forecast, transformer ratings and the feeder budget. It does not know how much of a home's load is basic. That hidden share is used only to score the result, and a test checks that scrambling it does not change any limit sent. During a shortage the meters of limited evenings show limited demand, so the forecast uses the last week before the shortage.
 
 **Policies, on the same evenings and the same feeder budget.**
-- `rotate`: today's practice. Whole transformers are switched off in turn, in blocks of 1 hour (or 2), chosen from the noon forecast so the rest fits the budget.
+- `rotate`: today's practice. Whole transformers are switched off in turn, in blocks of 1 hour (or 2), chosen from the noon forecast so the rest fits the budget. (MSEDCL sheds whole 11 kV feeders; rotating transformers inside one feeder is the closest fair comparison on one feeder.)
 - `per_dt`: smart-meter limits on every home, with the feeder budget split between transformers in proportion to forecast load.
-- `feeder` (FeederFlex): smart-meter limits, with the feeder budget going to every home's basic load first, then flexible load in proportion, and no transformer above its rating (less the forecast error margin).
+- `feeder` (FeederFlex): every home keeps the same lifeline of 300 W; the feeder budget goes to all lifelines first, then the rest is shared in proportion to forecast load; no transformer above its rating less the forecast error margin. If even the lifelines do not fit, every lifeline is cut by the same share.
 
-Limits are imperfect on purpose. Each home's limit is set from the noon forecast, never below its own 90th-percentile basic draw of the last week (in a real roll-out: a fixed lifeline allowance). A home that goes over its limit trips and is dark for 5 minutes (or 15); afterwards 8 in 10 homes (or 5 in 10) keep under the limit for the rest of the evening, the others trip again.
+**How a limit behaves (deliberately not generous).** Limits are fixed for one hour, so a meter gets a new limit up to 5 times per evening. A home that draws more than its limit trips. 8 in 10 tripped homes switch heavy load off: they are dark 5 minutes and keep under the limit for the rest of the evening. The others trip three times and lock out for 30 minutes (Eskom's rule), then try again. A home whose basic load alone is above its limit trips even when it cooperates. Rebound after 23:00 is not modelled; deferred flexible energy is reported instead.
 
-### Rotating cuts against meter limits (feeder budget 60% of the typical peak, seed 7)
+### Rotating cuts against meter limits (budget 60% of the typical peak: 6 units for every 10 needed, seed 7)
 
 | per home per evening | rotate | per_dt | FeederFlex |
 |---|---|---|---|
-| minutes fully dark, T1 / T4 | 75 / 75 | 13 / 13 | 10 / 14 |
-| basic load lost (minutes), T1 / T4 | 88 / 88 | 30 / 23 | 25 / 24 |
-| dark minutes, poorer / richer area | 75 / 75 | 20 / 7 | 15 / 10 |
-| meter trips per home, T1 / T4 | 0 / 0 | 2.6 / 2.7 | 2.0 / 2.8 |
-| transformer-minutes above rating | 29 | 0 | 0 |
+| minutes fully dark, average | 76 | 15 | 13 |
+| minutes fully dark, poorest / richest tier | 76 / 76 | 8 / 24 | 5 / 26 |
+| basic load lost (minutes), poorest / richest tier | 90 / 90 | 30 / 59 | 20 / 66 |
+| dark minutes, poorer / mixed / richer area | 76 / 76 / 76 | 20 / 13 / 12 | 10 / 13 / 17 |
+| meter trips per home | 0 | 2.6 | 2.2 |
+| homes dark more than 30 min / worst single home | 100% / 77 | 16% / 96 | 12% / 82 |
+| transformer-minutes above rating, all 20 | 23 | 0 | 0 |
 
 What it says, and what it does not:
-- Most of the gain comes from using meter limits instead of switching whole transformers off. `per_dt` already gets most of it, so it is shown as its own line and not credited to the feeder-wide layer.
-- The feeder-wide layer adds two things. It narrows the gap between areas (poorer area 20 to 15 minutes at 60%, 44 to 33 at 45%), because poorer transformers have less room above basic load when the budget is split by transformer. And it keeps every transformer under its rating.
-- Rotating cuts share darkness exactly equally, but every home loses basic load too. Meter limits do not share it equally: richer homes trip more (T4 2.8 trips per evening) but lose about as much basic load.
-- The cost is meter trips, about 2 to 3 per home per evening at 60%, and 6 to 7 at 45%. Whether homes accept this more than one long cut is not known.
+- Most of the gain comes from using meter limits instead of switching whole transformers off. `per_dt` gets most of it, so it is its own line and is not credited to the feeder-wide layer. The feeder-wide layer adds protection for poorer areas (10 dark minutes instead of 20) and keeps every transformer under its rating.
+- "Every home keeps its lights" is not what the model shows. Basic load lost falls by about 78% for the poorest homes (90 to 20 minutes) and 27% for the richest (90 to 66): with an equal 300 W lifeline, a richer home's fridge and fans can be above it. This is a choice for the regulator. Allowances from each home's own history (tested below) protect richer homes and hurt the poorest.
+- About 12% of homes are still dark more than 30 minutes; these are homes that keep tripping their meter. The worst home (82 min) is slightly worse off than under rotation (77). Under a 15-minute reconnect the worst home reaches 239 minutes.
+- At 80% (a milder, more common shortage) rotation leaves every home dark 24 minutes; FeederFlex 0.7 for the poorest and 12 for the richest, 0.6 trips per home.
 
-| case (budget 60% unless shown) | rotate dark, T1 | FeederFlex dark, T1 / T4 | FeederFlex poorer / richer area |
-|---|---|---|---|
-| budget 80% | 23 | 0.4 / 6.1 | 2.0 / 2.5 |
-| budget 45% | 119 | 31 / 32 | 33 / 31 |
-| half of homes ignore limits after a trip | 75 | 11 / 17 | 17 / 12 |
-| 15-minute reconnect after a trip | 75 | 30 / 42 | 44 / 30 |
-| 2-hour cut blocks for rotate | 86 | 10 / 14 | 15 / 10 |
-| seeds 8, 9, 10 | 79, 82, 79 | 11-15 / 14-16 | 16-18 / 10-14 |
+| case (budget 60% unless shown) | rotate dark, all | FeederFlex dark, poorest / richest | FeederFlex basic lost, poorest / richest | trips |
+|---|---|---|---|---|
+| budget 80% | 24 | 0.7 / 12 | 4 / 25 | 0.6 |
+| budget 45% | 120 | 15 / 45 | 52 / 116 | 5.0 |
+| 500 W lifeline | 76 | 6 / 25 | 23 / 64 | 2.3 |
+| allowance from own history | 76 | 18 / 14 | 50 / 16 | 3.5 |
+| half of homes ignore limits after a trip | 76 | 8 / 46 | 27 / 87 | 3.1 |
+| 15-minute reconnect after a trip | 76 | 10 / 63 | 36 / 118 | 2.2 |
+| one limit for the whole evening | 76 | 5 / 29 | 22 / 73 | 2.5 |
+| 2-hour cut blocks for rotate | 88 | 5 / 26 | 20 / 66 | 2.2 |
+| 3 in 4 homes have a meter, feeder meter correction | 76 | 9 / 27 | 29 / 70 | 3.0 |
+| 10% unmetered load or theft, feeder meter correction | 76 | 6 / 29 | 25 / 75 | 2.6 |
+| curved heat effect in the data | 76 | 5 / 26 | 20 / 68 | 2.2 |
+| seeds 8, 9, 10 | 79 to 83 | 5 to 6 / 27 to 29 | 20 to 24 / 67 to 80 | 2.4 to 2.7 |
 
-With a 15-minute reconnect, a trip costs as much as a short cut, and FeederFlex's advantage shrinks to about 2 to 1. Reconnect delay is a meter setting the DISCOM controls, so it should be short.
+- Missing meters and theft. Without any correction, 3 in 4 homes metered makes the feeder run 470 kWh per evening over budget (rotation 394), because nobody sees a quarter of the load. One ratio from the substation's 11 kV feeder meter (RDSS feeder meters) fixes the budget for both. A ratio per transformer (DT meter or energy audit) changes little more in these runs, because the missing load is spread evenly; with theft concentrated on some transformers it would matter.
+- With a 15-minute reconnect a trip costs as much as a short cut and the richest homes lose more basic load than under rotation (118 against 90). The reconnect delay is a meter setting the DISCOM controls, so it must be short.
+- Deferred flexible energy is about 880 kWh per evening at 60% (rotation defers 530 and loses more basic load). If much of it comes back at 23:00, the feeder needs a staged release of limits; not modelled.
 
-**No shortage, only overloads (budget not limited).** With no control, the 20 transformers spend 57 transformer-minutes per evening above rating. With FeederFlex limiting homes only on transformers the noon forecast warns about, that falls to 17, and homes lose 0.0 to 0.2 minutes. The rest are overloads the forecast did not see.
+**No shortage, only overloads.** With no control the 20 transformers add up to 40 overloaded minutes per evening. With limits only on transformers the noon forecast warns about, 3. Homes lose at most 0.4 dark minutes on average.
 
 ### Noon overload warning, scored on the 14 test days only
 
-The forecast for each home and 15-minute step is the mean of the same step over the last 7 days, times a weather factor (1 + beta x heat today) / (1 + beta x mean heat of the last 7 days), where heat is degrees above 33 °C. Beta is fitted once on the training days. A transformer is warned if its forecast evening peak is above (1 - e) x rating, with e the median forecast error on training days (about 3%).
+Forecast for each home and 15-minute step: the mean of the same step over the last 7 days, times a weather factor (1 + beta x heat today) / (1 + beta x mean heat of the last 7 days), heat being degrees above 33 °C. Beta is fitted on training days. A transformer is warned if its forecast evening peak is above (1 - e) x rating, e being the median forecast error on training days (about 3%). A test checks that changing test days does not change the fit.
 
-| six feeders, 1,680 transformer-evenings, 187 overloads | caught | false alarms | missed | right when it warns |
+| six feeders, 1,680 transformer-evenings, 138 overloads | caught | false alarms | missed | right when it warns |
 |---|---|---|---|---|
-| FeederFlex: meters + weather forecast | 124 (66%) | 65 | 63 | 66% |
-| Yesterday was over its rating | 34 (18%) | 265 | 153 | 11% |
-| Meters only, no weather | 38 (20%) | 94 | 149 | 29% |
+| FeederFlex: meters + weather forecast | 98 (71%) | 63 | 40 | 61% |
+| Yesterday's meter total was over the rating | 17 (12%) | 129 | 121 | 12% |
+| Yesterday's meter total x weather factor | 92 (67%) | 164 | 46 | 36% |
+| Meters only, no weather | 24 (17%) | 83 | 114 | 22% |
 
-The warning comes at 12:00 for 18:00 to 23:00, 6 hours ahead. A meter on the transformer itself would catch every overload, but only as it happens, and about 97% of Indian transformers have no communicating meter (Prayas, EVIDENCE.md row 22). The overloads here are mild (median 2 to 7% above rating). Results vary a lot by feeder: on one seed it caught 5 of 17. A wider weather error (plus or minus 2.5 °C) gave more false alarms (21 instead of 12), not fewer catches.
+- The weather is what matters. A rule that scales yesterday by the same weather factor catches nearly as many overloads; FeederFlex's edge over it is fewer false alarms (63 against 164).
+- The warning comes at 12:00 for 18:00 to 23:00, 6 hours ahead. A meter on the transformer itself sees every overload, but only as it happens, and about 97% of Indian transformers have no communicating meter (EVIDENCE.md row 22).
+- The overloads are mild: median 2 to 5% above rating, at most 31%. "Minutes above rating" is not the same as failures; a hot-spot temperature model would be needed to claim fewer failures.
+- It is circular in one way: the synthetic demand was built with a heat effect and the forecast assumes one. With a curved heat effect in the data, it caught 31 of 32 overloads but with 66 false alarms. With 3 in 4 homes metered: 13 of 15, 27 false alarms (15 with a per-transformer correction). It needs real 15-minute meter data and transformer ratings to validate.
 
-Caution: the synthetic demand was built with a heat effect, and the forecast assumes one. The test shows the method works if heat drives evening overloads, which is plausible for summer but not proven. It needs real 15-minute meter data and transformer ratings to validate.
+### What changed after the second review
+- The controller no longer knows each home's basic share; every home gets an equal 300 W lifeline (or its own-history allowance, as a tested alternative).
+- Trips are stricter: three tries and a 30-minute lockout for homes that do not cut load; basic load lost is counted for tripped homes.
+- Limits change at most once an hour (about 4 per home per evening), not every 15 minutes.
+- During a shortage, forecasts use the last unconstrained week.
+- New cases: missing meters, unmetered load or theft, with and without a correction from the feeder or transformer meter; a curved heat effect; one limit per evening; reporting of the worst home, homes dark over 30 minutes and deferred energy.
+- Fixed: a crash with 1 or 2 transformers; the API now accepts budgets of 40 to 100% only and caches on exact values.
 
 ### Still not modelled at feeder level
-
-Cold-load pickup when a transformer comes back after a rotating cut (it would make rotate worse). Phase imbalance inside each transformer (see the LV check for one transformer). Meter communication failures: a meter that does not receive its limit is assumed to stay without a limit. Theft and unmetered load. The feeder budget is known at noon. Cost of the limit messages and of the analytics. MERC approval for limiting homes' load (none found, EVIDENCE.md row 16).
+Cold-load pickup when a transformer comes back after a rotating cut (it would make rotate worse). Rebound of deferred load after 23:00. Phase imbalance inside each transformer (see the LV check for one transformer). Meter communication failures. Transformer temperature and ageing. The feeder budget is known at noon. Cost of the analytics and of sending limits. MERC approval for limiting homes' load (none found; EVIDENCE.md rows 16, 27, 28).

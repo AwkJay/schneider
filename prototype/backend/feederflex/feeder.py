@@ -4,20 +4,29 @@ FeederFlex at feeder level does two things:
 1. PREDICT (forecast.py): from home smart-meter data and the weather forecast, it
    predicts each transformer's evening load at noon, and warns which ones will overload.
 2. SHARE: when the DISCOM gives the feeder an evening budget below demand, or a
-   transformer is predicted to overload, it sets a power cap on each home's smart meter
-   so that basic load (lights, fan, phone, fridge) is served before heavy appliances,
-   instead of switching whole transformers off in rotation.
+   transformer is predicted to overload, it sets a power limit on each home's smart meter
+   (an equal lifeline allowance for every home, plus a share of what is left), instead of
+   switching whole transformers off in rotation.
 
-Everything here is simulated. Homes are modelled one by one, so caps can fail the way
-real meter load limiters fail: a home that draws more than its cap trips; most homes
-then switch off the heavy appliance and reconnect, some stay dark for that 15 minutes.
+Everything here is simulated. The controller only uses what a DISCOM can see: each smart
+meter's past 15-minute total readings, the weather forecast, transformer ratings and the
+feeder budget. It never sees how much of a home's load is basic (lights, fan, phone,
+fridge); that hidden share is used only to score the result.
+
+Homes are modelled one by one, so limits fail the way real meter load limiters fail.
+A home that draws more than its limit trips. If it then switches heavy load off, it is dark
+for `reconnect_min` minutes and keeps under its limit for the rest of the evening. If it
+does not, the meter trips again and locks out (dark for the whole 15-minute step and the
+next one, like Eskom's three tries then a 30-minute wait), and it gets another chance after.
+Limits are fixed for blocks of `cap_minutes` (60 by default), so a meter gets a few new
+limits per evening, not one every 15 minutes.
 
 Policies compared on the same evenings and the same feeder budget:
   rotate   today's practice: whole transformers switched off in rotation, in blocks
            of `cut_minutes`, chosen from the noon forecast so the feeder fits its budget
-  per_dt   meter caps, each transformer gets a budget in proportion to its forecast load
-  feeder   meter caps, the feeder budget goes to every home's basic load first, then
-           flexible load in proportion; no transformer above its rating (FeederFlex)
+  per_dt   meter limits, each transformer gets a budget in proportion to its forecast load
+  feeder   meter limits, the feeder budget goes to every home's lifeline first, then the
+           rest in proportion; warned transformers are held under their rating (FeederFlex)
   none     no budget enforced, nothing controlled (for overload-only cases)
 """
 from __future__ import annotations
@@ -48,12 +57,23 @@ class FeederParams:
     seed: int = 7
     budget_frac: float | None = 0.6     # evening feeder budget, share of the typical feeder peak; None = no shortage
     cut_minutes: int = 60               # rotate: length of one cut block
+    cap_minutes: int = 60               # meter limits stay fixed for this long
+    lifeline_kw: float = 0.3            # equal allowance every home keeps, unless even that does not fit
+    floor_rule: str = "equal"           # "equal": same lifeline for all; "own_history": each home's own typical
+                                        # low evening draw from its meter (quantile floor_q of last week)
+    floor_q: float = 0.25
     home_spread: float = 0.5            # lognormal sigma of home size within a group
     step_noise: float = 0.3             # lognormal sigma of each home's 15-min load
-    response: float = 0.8               # share of tripped homes that then keep under their cap
-    reconnect_min: float = 5.0          # minutes a home is dark after its meter trips
+    response: float = 0.8               # share of tripped homes that then keep under their limit
+    reconnect_min: float = 5.0          # minutes a home is dark after a trip it responds to
     temp_fc_error: float = 1.2          # degrees C, noon weather forecast error
     rating_margin: tuple = (1.0, 1.2)   # DT rating as a multiple of its typical evening peak
+    heat_shape: str = "linear"          # "linear" or "curved" heat effect in the synthetic data
+    coverage: float = 1.0               # share of homes with a working smart meter (others: no data, no limit)
+    unmetered_frac: float = 0.0         # extra DT load no meter sees (theft, unmetered), share of metered load
+    audit: str = "feeder"               # forecast correction for load the home meters miss: "none"; "feeder": one
+                                        # ratio from the 11 kV feeder meter at the substation; "dt": a ratio per DT
+                                        # from a DT meter or energy audit
 
 
 @dataclass
@@ -61,9 +81,14 @@ class Transformer:
     idx: int
     area: str
     tier: np.ndarray        # (H,) tier name per home
-    crit: np.ndarray        # (H,) basic share per home
-    load: np.ndarray        # (T, H) kW actual demand per home (meter data)
+    crit: np.ndarray        # (H,) basic share per home: HIDDEN from the controller, used only to score
+    load: np.ndarray        # (T, H) kW actual demand per home
+    covered: np.ndarray     # (H,) home has a working smart meter
+    unmetered: np.ndarray   # (T,) kW load on this DT that no meter sees
     rating_kw: float = 0.0
+
+    def true_load(self):
+        return self.load.sum(axis=1) + self.unmetered
 
 
 @dataclass
@@ -79,7 +104,19 @@ class Feeder:
         return self.p.days * STEPS_PER_DAY
 
 
+def _heat_k(short, h, shape):
+    if shape == "curved":
+        return HEAT_PER_C[short] * h * h / 3.0          # same as linear at 3 C above base
+    return HEAT_PER_C[short] * h
+
+
 def build_feeder(p: FeederParams) -> Feeder:
+    if p.heat_shape not in ("linear", "curved"):
+        raise ValueError("heat_shape must be linear or curved")
+    if p.audit not in ("none", "feeder", "dt"):
+        raise ValueError("audit must be none, feeder or dt")
+    if p.train_days < FC.LAG + 1 or p.days <= p.train_days:
+        raise ValueError("need at least 8 training days and one test day")
     rng = np.random.default_rng(p.seed)
     days = p.days
     # weather: hot season with some heat-wave days
@@ -88,6 +125,7 @@ def build_feeder(p: FeederParams) -> Feeder:
     temp[heat] += rng.uniform(3, 6, heat.sum())
     temp_fc = temp + rng.normal(0, p.temp_fc_error, days)
     dayidx = np.repeat(np.arange(days), STEPS_PER_DAY)
+    h = np.clip(temp[dayidx] - 33.0, 0, None)
     dts = []
     for i in range(p.n_dt):
         sc = build(seed=100 + i, days=days, solar_source="simulated", evening_cap_kw=999)
@@ -96,81 +134,99 @@ def build_feeder(p: FeederParams) -> Feeder:
         for g, grp in enumerate(sc.groups):
             short = grp["tier"].split()[0]
             n = max(1, int(round(grp["n_hh"] * mix[short])))
-            per_home = sc.dem[:, g] / grp["n_hh"]               # kW of an average home of this group
-            k = HEAT_PER_C[short] * np.clip(temp[dayidx] - 33.0, 0, None)
-            per_home = per_home * (1 + k)
+            per_home = sc.dem[:, g] / grp["n_hh"] * (1 + _heat_k(short, h, p.heat_shape))
             size = rng.lognormal(-0.5 * p.home_spread ** 2, p.home_spread, n)
             noise = rng.lognormal(-0.5 * p.step_noise ** 2, p.step_noise, (sc.T, n))
             cols.append(per_home[:, None] * size[None, :] * noise)
             tiers += [grp["tier"]] * n
             crits += [sc.crit[g]] * n
         load = np.concatenate(cols, axis=1)
-        dts.append(Transformer(i, area, np.array(tiers), np.array(crits), load))
+        H = load.shape[1]
+        covered = rng.random(H) < p.coverage
+        unm = p.unmetered_frac * load.sum(axis=1) * rng.lognormal(-0.02, 0.2, sc.T)
+        dts.append(Transformer(i, area, np.array(tiers), np.array(crits), load, covered, unm))
     f = Feeder(p, dts, temp, temp_fc)
     # ratings: typical evening peak over the training days times a margin
     for d in dts:
-        pk = FC.evening_peaks(d.load.sum(axis=1), p.days)[:p.train_days]
+        pk = FC.evening_peaks(d.true_load(), p.days)[:p.train_days]
         d.rating_kw = float(np.median(pk) * rng.uniform(*p.rating_margin))
     return f
 
 
 # --------------------------------------------------------------------- caps
-def basic_floor(dt, d, lag=7, q=0.9):
-    """Each home's guaranteed allowance (kW) for evening d: its own 90th-percentile basic
-    draw over the evenings of the last week. In a real roll-out this would be a fixed
-    lifeline allowance agreed with the regulator (for example 300 to 500 W)."""
-    rows = np.concatenate([np.arange(e * STEPS_PER_DAY + EVE0, e * STEPS_PER_DAY + EVE1)
-                           for e in range(d - lag, d)])
-    return np.quantile(dt.load[rows] * dt.crit[None, :], q, axis=0)
+def expected_draw(L, lifeline, c):
+    """kW homes are expected to draw under limits max(c, lifeline) (homes keep under)."""
+    return np.minimum(L, np.maximum(c, lifeline))
 
 
-def home_caps(floor, c):
-    """Per-home cap: the transformer-wide allowance c, never below the home's floor."""
-    return np.maximum(c, floor)
+def home_floors(f, dt, d, fc):
+    """Allowance each home keeps on evening d (kW, covered homes). Only meter data is used."""
+    p = f.p
+    H = dt.load.shape[1]
+    if p.floor_rule == "equal":
+        return np.full(H, float(p.lifeline_kw))
+    if p.floor_rule != "own_history":
+        raise ValueError("floor_rule must be equal or own_history")
+    e = d if fc.get("frozen_from") is None else min(d, fc["frozen_from"])
+    rows = np.concatenate([np.arange(x * STEPS_PER_DAY + EVE0, x * STEPS_PER_DAY + EVE1) for x in range(e - FC.LAG, e)])
+    m = FC.metered(dt)[rows]
+    return np.quantile(m, p.floor_q, axis=0)
 
 
-def expected_served(L, floor, c):
-    """kW a group of homes is expected to draw under allowance c (homes keep under cap)."""
-    return np.minimum(L, home_caps(floor, c))
-
-
-def cap_for_budget(L, floor, budget, iters=30):
-    """Per-home caps (kW) for one transformer and step whose expected draw fits the
-    budget: one allowance c for every home, never below its floor. If even the floors
-    do not fit, every floor is scaled down by the same share. None if no cap is needed."""
-    if L.sum() <= budget:
+def caps_for_budget(L, lifeline, budget, iters=30):
+    """Per-home limits for one transformer and one block of steps.
+    L: (k, H) forecast kW per step and home; budget: (k,) kW per step.
+    One allowance c for every home on top of the equal lifeline, the largest that fits the
+    budget in every step of the block. If even the lifelines do not fit, the lifeline is
+    scaled down by the same share for everyone. Returns (H,) kW or None if no limit is needed."""
+    L = np.atleast_2d(L)
+    budget = np.atleast_1d(budget)
+    if np.all(L.sum(axis=1) <= budget):
         return None
-    if expected_served(L, floor, 0.0).sum() > budget:
+    fits = lambda lim: np.all(np.minimum(L, lim[None, :]).sum(axis=1) <= budget)
+    base = np.broadcast_to(np.asarray(lifeline, float), (L.shape[1],)).copy()
+    if not fits(base):
         lo, hi = 0.0, 1.0
         for _ in range(iters):
             mid = 0.5 * (lo + hi)
-            if np.minimum(L, mid * floor).sum() <= budget:
-                lo = mid
-            else:
-                hi = mid
-        return lo * floor
+            lo, hi = (mid, hi) if fits(mid * base) else (lo, mid)
+        return lo * base
     lo, hi = 0.0, float(L.max())
     for _ in range(iters):
         mid = 0.5 * (lo + hi)
-        if expected_served(L, floor, mid).sum() <= budget:
-            lo = mid
-        else:
-            hi = mid
-    return home_caps(floor, lo)
+        lo, hi = (mid, hi) if fits(np.maximum(mid, base)) else (lo, mid)
+    return np.maximum(lo, base)
 
 
-def meter_step(L, b, cap, compliant, rng, response, dark_frac):
-    """One 15-minute step of real meters under per-home caps.
-    A compliant home has switched its heavy appliance off and keeps under the cap.
-    A home that goes over trips: dark for this step; afterwards a share `response`
-    of tripped homes stay under the cap (become compliant), the rest try again.
-    A trip costs `dark_frac` of the step (meter reconnect delay) with nothing served.
-    Returns served kW, trip mask, and updates `compliant` in place."""
-    over = L > cap
-    trip = over & ~(compliant & (b <= cap))
-    served = np.where(over, np.minimum(L, cap), L) * np.where(trip, 1 - dark_frac, 1.0)
-    compliant |= trip & (rng.random(L.shape) < response)
-    return served, trip
+def meter_step(L, b, cap, state, rng, response, dark_frac):
+    """One 15-minute step of real meters under per-home limits `cap`.
+    state: dict of per-home arrays 'compliant' (bool) and 'locked' (steps of lockout left).
+    Returns served kW, basic kW served, dark minutes, trips (count)."""
+    comp, locked = state["compliant"], state["locked"]
+    served = np.where(L > cap, np.minimum(L, cap), L)
+    # a compliant home keeps its draw under the cap by switching heavy load off; it still
+    # trips if its basic load alone is above the cap
+    over = np.where(comp, b > cap, L > cap)
+    is_locked = locked > 0
+    trip = over & ~is_locked
+    responds = trip & (comp | (rng.random(L.shape) < response))
+    fails = trip & ~responds
+    # basic served: under the cap the home keeps basic first
+    basic = np.minimum(b, served)
+    dark = np.zeros_like(L)
+    # responding trip: dark for the reconnect delay, then under the cap
+    served = np.where(responds, served * (1 - dark_frac), served)
+    basic = np.where(responds, basic * (1 - dark_frac), basic)
+    dark = np.where(responds, dark_frac * 15.0, dark)
+    # failing trip or lockout: dark the whole step
+    out = fails | is_locked
+    served = np.where(out, 0.0, served)
+    basic = np.where(out, 0.0, basic)
+    dark = np.where(out, 15.0, dark)
+    trips = np.where(fails, 3, trip.astype(int))           # three tries, then lockout
+    comp |= responds
+    state["locked"] = np.where(fails, 1, np.maximum(locked - 1, 0))
+    return served, basic, dark, trips
 
 
 # ------------------------------------------------------------------ simulate
@@ -184,102 +240,125 @@ def simulate(f: Feeder, policy: str, fc: dict | None = None) -> dict:
     fc = fc or FC.make_forecasts(f)
     n = len(f.dts)
     H = [d.load.shape[1] for d in f.dts]
+    ratings = np.array([dt.rating_kw for dt in f.dts])
     ref_peak = fc["feeder_ref_peak"]
     budget = None if p.budget_frac is None else p.budget_frac * ref_peak
     block = max(1, p.cut_minutes // 15)
+    cblock = max(1, p.cap_minutes // 15)
     test_days = range(p.train_days, p.days)
-    # results
     unmet_basic = [np.zeros(h) for h in H]          # kWh
-    dark_min = [np.zeros(h) for h in H]             # minutes with nothing served
+    dark_min = [np.zeros(h) for h in H]
     trips = [np.zeros(h) for h in H]
+    changes = [np.zeros(h) for h in H]
+    deferred = 0.0
     dt_load = np.zeros((n, len(test_days) * (EVE1 - EVE0)))
     feeder_served = []
     ptr = 0
     col = 0
     for d in test_days:
+        floors = [home_floors(f, dt, d, fc) for dt in f.dts] if policy in ("per_dt", "feeder") else None
         off = np.zeros(n, bool)
-        compliant = [np.zeros(h, bool) for h in H]      # reset every evening
-        floors = [basic_floor(dt, d) for dt in f.dts] if policy in ("per_dt", "feeder") else None
+        state = [dict(compliant=np.zeros(h, bool), locked=np.zeros(h, int)) for h in H]
+        caps = [np.full(h, np.inf) for h in H]
+        prev = [np.full(h, np.inf) for h in H]
         for k in range(EVE0, EVE1):
             t = d * STEPS_PER_DAY + k
-            Fdt = fc["dt_step"][:, t]                    # forecast kW per DT
             if policy == "rotate" and budget is not None and (k - EVE0) % block == 0:
-                # choose transformers to switch off for this block from the forecast
-                kk = range(t, min(t + block, d * STEPS_PER_DAY + EVE1))
-                need = fc["dt_step"][:, list(kk)].max(axis=1)
+                kk = list(range(t, min(t + block, d * STEPS_PER_DAY + EVE1)))
+                need = fc["dt_step"][:, kk].max(axis=1)
                 off[:] = False
                 j = ptr
                 while need[~off].sum() > budget and off.sum() < n:
                     off[j % n] = True
                     j += 1
                 ptr = j % n
-            # budget per DT for cap policies
-            s = np.full(n, np.inf)
-            if policy in ("per_dt", "feeder") and budget is not None:
-                if policy == "per_dt":
-                    s = budget * Fdt / Fdt.sum()
-                else:
-                    Bdt = fc["dt_basic_step"][:, t]
-                    if budget >= Bdt.sum():
-                        rest = np.maximum(Fdt - Bdt, 0)
-                        s = Bdt + (budget - Bdt.sum()) * rest / max(rest.sum(), 1e-9)
+            if policy in ("per_dt", "feeder") and (k - EVE0) % cblock == 0:
+                kk = list(range(t, min(t + cblock, d * STEPS_PER_DAY + EVE1)))
+                Fdt = fc["dt_step"][:, kk]                          # (n, k) forecast DT kW incl. correction
+                Uns = fc["dt_unlimited_step"][:, kk]                # forecast kW the meters cannot limit
+                s = np.full(Fdt.shape, np.inf)
+                if budget is not None:
+                    if policy == "per_dt":
+                        s = budget * Fdt / np.maximum(Fdt.sum(axis=0, keepdims=True), 1e-9)
                     else:
-                        s = Bdt * budget / Bdt.sum()
-            if policy == "feeder":
-                # warned transformers are held a forecast-error margin below their rating
-                rating = np.array([dt.rating_kw for dt in f.dts])
-                s = np.minimum(s, rating * (1 - fc["train_error"]))
+                        need = np.array([(np.minimum(fc["home_step"][i][kk], floors[i][None, :])
+                                          * f.dts[i].covered[None, :]).sum(axis=1) for i in range(n)]) + Uns
+                        tot = need.sum(axis=0, keepdims=True)
+                        rest = np.maximum(Fdt - need, 0)
+                        s = np.where(budget >= tot,
+                                     need + (budget - tot) * rest / np.maximum(rest.sum(axis=0, keepdims=True), 1e-9),
+                                     need * budget / np.maximum(tot, 1e-9))
+                if policy == "feeder":
+                    # warned transformers are held a forecast-error margin below their rating
+                    s = np.minimum(s, ratings[:, None] * (1 - fc["train_error"]))
+                for i, dt in enumerate(f.dts):
+                    cov = dt.covered
+                    Lh = fc["home_step"][i][kk][:, cov]
+                    c = caps_for_budget(Lh, floors[i][cov], s[i] - Uns[i])
+                    cap = np.full(H[i], np.inf)
+                    if c is not None:
+                        cap[cov] = c
+                    caps[i] = cap
             tot = 0.0
             for i, dt in enumerate(f.dts):
                 L = dt.load[t]
                 b = L * dt.crit
-                tr = None
                 if policy == "rotate" and off[i]:
-                    served = np.zeros_like(L)
-                elif np.isfinite(s[i]):
-                    Lh = fc["home_step"][i][t]
-                    cap = cap_for_budget(Lh, floors[i], s[i])
-                    if cap is None:
-                        cap = np.full_like(L, np.inf)
-                    served, tr = meter_step(L, b, cap, compliant[i], rng, p.response,
-                                            p.reconnect_min / 15)
-                    trips[i] += tr
+                    served, basic = np.zeros_like(L), np.zeros_like(L)
+                    dm = np.where(L > 1e-9, 15.0, 0.0)
+                    tr = 0
+                    unm = 0.0
                 else:
-                    served = L
-                basic_served = np.minimum(served, b)
-                unmet_basic[i] += (b - basic_served) * DT
-                dark_min[i] += np.where((served <= 1e-9) & (L > 1e-9), 15.0, 0.0)
-                if tr is not None:
-                    dark_min[i] += np.where(served > 1e-9, tr * p.reconnect_min, 0.0)
-                dt_load[i, col] = served.sum()
-                tot += served.sum()
+                    unm = dt.unmetered[t]
+                    if policy in ("per_dt", "feeder") and np.isfinite(caps[i]).any():
+                        served, basic, dm, tr = meter_step(L, b, caps[i], state[i], rng, p.response,
+                                                           p.reconnect_min / 15)
+                    else:
+                        served, basic, dm, tr = L, b, np.zeros_like(L), 0
+                    if policy in ("per_dt", "feeder"):
+                        ch = (caps[i] != prev[i]) & np.isfinite(caps[i])
+                        changes[i] += ch
+                        prev[i] = caps[i].copy()
+                unmet_basic[i] += (b - basic) * DT
+                deferred += float(np.sum(L - served - (b - basic))) * DT
+                dark_min[i] += dm
+                trips[i] += tr
+                dt_load[i, col] = served.sum() + unm
+                tot += served.sum() + unm
             feeder_served.append(tot)
             col += 1
-    return _report(f, policy, unmet_basic, dark_min, trips, dt_load, np.array(feeder_served), budget,
-                   len(test_days))
+    return _report(f, policy, unmet_basic, dark_min, trips, changes, dt_load, np.array(feeder_served), budget,
+                   len(test_days), deferred)
 
 
-def _report(f, policy, unmet_basic, dark_min, trips, dt_load, feeder_served, budget, n_days):
+def _report(f, policy, unmet_basic, dark_min, trips, changes, dt_load, feeder_served, budget, n_days, deferred):
+    eve = np.zeros(f.T, bool)
+    for d in range(f.p.train_days, f.p.days):
+        eve[d * STEPS_PER_DAY + EVE0:d * STEPS_PER_DAY + EVE1] = True
     tiers = {}
     for tier in TIER_NAMES:
-        hh = kwh = basic_kw = dark = tr = 0.0
+        hh = kwh = basic_kw = dark = tr = chg = 0.0
         for i, dt in enumerate(f.dts):
             m = dt.tier == tier
             hh += m.sum()
             kwh += unmet_basic[i][m].sum()
             dark += dark_min[i][m].sum()
             tr += trips[i][m].sum()
-            eve = np.zeros(f.T, bool)
-            for d in range(f.p.train_days, f.p.days):
-                eve[d * STEPS_PER_DAY + EVE0:d * STEPS_PER_DAY + EVE1] = True
+            chg += changes[i][m].sum()
             basic_kw += (dt.load[eve][:, m] * dt.crit[m]).sum() / eve.sum()
+        if hh == 0:
+            tiers[tier] = dict(homes=0, dark_min=0.0, total_dark_min=0.0, trips_per_evening=0.0,
+                               limit_changes_per_evening=0.0)
+            continue
         mean_basic = basic_kw / hh
         tiers[tier] = dict(
             homes=int(hh),
             dark_min=float(kwh / hh / mean_basic * 60 / n_days),
             total_dark_min=float(dark / hh / n_days),
             trips_per_evening=float(tr / hh / n_days),
+            limit_changes_per_evening=float(chg / hh / n_days),
         )
+    all_dark = np.concatenate(dark_min) / n_days
     ratings = np.array([dt.rating_kw for dt in f.dts])
     over = dt_load > ratings[:, None]
     severe = dt_load > 1.2 * ratings[:, None]
@@ -289,24 +368,28 @@ def _report(f, policy, unmet_basic, dark_min, trips, dt_load, feeder_served, bud
         hh = sum(len(f.dts[i].tier) for i in ids)
         areas[name] = dict(
             transformers=len(ids),
-            total_dark_min=float(sum(dark_min[i].sum() for i in ids) / hh / n_days))
+            total_dark_min=float(sum(dark_min[i].sum() for i in ids) / hh / n_days) if hh else 0.0)
     viol = 0.0 if budget is None else float(np.maximum(feeder_served - budget, 0).sum() * DT)
     per_tx = [dict(idx=i, dark_min=float(dark_min[i].mean() / n_days),
                    overload_min=float(over[i].sum() * 15 / n_days),
                    peak_load_pct=float(dt_load[i].max() / ratings[i] * 100))
               for i in range(len(f.dts))]
     return dict(policy=policy, tiers=tiers, areas=areas, transformers=per_tx,
+                worst_home_dark_min=float(all_dark.max()),
+                homes_dark_over_30_min_pct=float((all_dark > 30).mean() * 100),
                 dt_overload_min=float(over.sum() * 15 / n_days),
                 dt_severe_overload_min=float(severe.sum() * 15 / n_days),
+                dt_peak_load_pct=float((dt_load / ratings[:, None]).max() * 100),
                 budget_kw=budget, budget_over_kwh=viol,
                 feeder_served_kwh=float(feeder_served.sum() * DT),
+                deferred_flex_kwh_per_evening=float(deferred / n_days),
                 evenings=n_days)
 
 
 POLICY_LABEL = {
     "none": "No control",
     "rotate": "Rotating transformer cuts (today)",
-    "per_dt": "Meter caps, budget split per transformer",
+    "per_dt": "Meter limits, budget split per transformer",
     "feeder": "FeederFlex: feeder-wide fair sharing",
 }
 
@@ -314,10 +397,14 @@ POLICY_LABEL = {
 def compare(p: FeederParams | None = None, policies=None) -> dict:
     p = p or FeederParams()
     f = build_feeder(p)
-    fc = FC.make_forecasts(f)
+    fc_warn = FC.make_forecasts(f)                       # rolling history: valid when evenings are not limited
+    # during a shortage the last week's meters show limited, not true, demand, so the
+    # controller forecasts from the last unconstrained week before the shortage
+    fc = FC.make_forecasts(f, frozen_from=p.train_days) if p.budget_frac is not None else fc_warn
     pols = policies or (("rotate", "per_dt", "feeder") if p.budget_frac is not None else ("none", "feeder"))
     out = {pol: simulate(f, pol, fc) for pol in pols}
-    return dict(params=dict(p.__dict__), labels=POLICY_LABEL, synthetic=True, homes=int(sum(len(d.tier) for d in f.dts)),
+    return dict(params=dict(p.__dict__), labels=POLICY_LABEL, synthetic=True,
+                homes=int(sum(len(d.tier) for d in f.dts)),
                 transformers=[dict(idx=d.idx, area=d.area, homes=int(len(d.tier)), rating_kw=round(d.rating_kw, 1))
                               for d in f.dts],
-                policies=out, warning=FC.evaluate_warning(f, fc))
+                policies=out, warning=FC.evaluate_warning(f, fc_warn))

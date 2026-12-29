@@ -22,7 +22,7 @@ export default function App() {
     <>
       <header className="top">
         <span className="brand">Feeder Flex</span>
-        <span className="tag">{tab === 'feeder' ? 'Simulated feeder: 20 transformers, 3,100 homes' : `${meta?.feeder_label ?? 'Simulated feeder: 150 homes'} on one transformer`}</span>
+        <span className="tag">{tab === 'feeder' ? 'Simulated feeder: 20 transformers' : `${meta?.feeder_label ?? 'Simulated feeder: 150 homes'} on one transformer`}</span>
         <span className="tag">Meters: {meta?.meter_source ?? '...'}</span>
         <span className="tag">Solar: {st?.solar?.label ?? meta?.solar?.label ?? '...'}
           {st?.solar?.label === 'public data' ? ' (PVGIS, Nashik 2020)' : ''}</span>
