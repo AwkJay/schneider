@@ -14,7 +14,7 @@ In that co-op battery scenario (not the whole-feeder FeederFlex), the controller
 ./run.sh            # Linux/macOS: creates .venv, builds the frontend if needed, serves http://localhost:8000
 ```
 
-On Windows (PowerShell): `powershell -ExecutionPolicy Bypass -File run.ps1`, or double-click `run.bat`. Tests: `powershell -ExecutionPolicy Bypass -File test.ps1`. A handover note for the next person (or Claude Code) is in `../HANDOVER.md`.
+On Windows (PowerShell): `powershell -ExecutionPolicy Bypass -File run.ps1`, or double-click `run.bat`. Tests: `powershell -ExecutionPolicy Bypass -File test.ps1`.
 
 Or with Docker: `docker build -t feederflex . && docker run -p 8000:8000 feederflex`.
 
