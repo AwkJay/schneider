@@ -36,19 +36,19 @@ None when it runs. Solar data was downloaded once from PVGIS (EU Joint Research 
 Solar is zero by about 7 pm, but homes use the most power at about 9 pm. When supply is short, whole areas are switched off in turn. Everybody there loses lights and fans.
 
 ## Results, and how we measured them
-Measure: dark minutes per home, per evening. Baseline: areas switched off in turn, one hour at a time.
+Measure: dark minutes per home, per evening. Dark means no power at all, also after a meter trip. Heavy machines that must wait are not counted. Baseline: areas switched off in turn, one hour at a time.
 
 - Mild shortage (supply is 80% of the evening peak): from 25 minutes to 0.2
 - Deep shortage (supply is 60% of the evening peak; a stress test, rare today): from 78 minutes to 3.6
-- In a deep shortage, the battery with the old cuts still leaves 38 minutes, so fair sharing is needed too
+- In a deep shortage, the battery with the old cuts still leaves 38 minutes, so home limits are needed too. Most of the gain comes from limiting homes instead of cutting areas; fair sharing mainly helps the poorer areas
 - In a mild shortage, the battery alone is nearly enough
-- Transformer overload time on hot evenings: from 33 to 9 minutes on this feeder
+- Transformer overload time on hot evenings: from 33 to 9 minutes on this feeder (20 transformers added up)
 
 ## Key success metric
-Dark minutes per home in a deep shortage: 78 today, 3.6 with FeederFlex and the battery. This is a stress test; deep shortages are rare today. On common hot evenings, transformer overload time falls from 33 to 9 minutes.
+Dark minutes per home in a deep shortage: 78 today, 3.6 with FeederFlex and the battery. This is a stress test; deep shortages are rare today. On common hot evenings, transformer overload time falls from 33 to 9 minutes (20 transformers added up).
 
 ## Cost
-Software: free and open tools. Battery (500 kWh): about ₹0.59 to 0.82 crore for one feeder, or ₹19 to 34 per home per month after what the stored solar earns. The DISCOM recovers this in the tariff. Homes buy nothing.
+Software: built with free and open tools. The running cost of software, SMS and local help is not estimated yet. Battery (500 kWh): about ₹0.59 to 0.82 crore for one feeder, or ₹19 to 34 per home per month after what the stored solar earns. The DISCOM recovers this in the tariff. Homes buy nothing.
 
 ## Business model
 The DISCOM runs the software. The DISCOM owns the battery, or leases it from a battery company, and recovers the cost in the tariff. The Delhi regulator has already allowed this for BSES Rajdhani. The DISCOM gains fewer area cuts, a noon warning and fewer transformer overloads.
@@ -62,7 +62,7 @@ The DISCOM runs the software. The DISCOM owns the battery, or leases it from a b
 More evening light for every home, first of all poor homes. We do not claim income or health benefits, because we have not measured them.
 
 ## What is still open
-No real meter data yet, no regulator approval found for home limits, and the regulator must allow the battery cost in the tariff.
+No real meter data yet, no regulator approval found for home limits, automatic meter reconnection not confirmed for Maharashtra (an Assam DISCOM tender asks for it), and the regulator must allow the battery cost in the tariff.
 
 ## Links
 - Demo: https://awkjay.github.io/schneider/

@@ -34,17 +34,18 @@ The software is Python (FastAPI) with a React web app.
 
 ## 4. Results against the baseline (simulated)
 
-Dark minutes per home, per evening. A deep shortage is a stress test; it is rare today.
+Dark minutes per home, per evening. "Dark" means the home has no power at all, and it includes the minutes after a meter trip. Heavy machines that must wait are not counted. A deep shortage is a stress test; it is rare today.
 
 | Evening | Areas cut in turn (today) | Cuts + battery | FeederFlex limits only | FeederFlex + battery |
 |---|---|---|---|---|
 | Mild shortage: supply is 80% of the evening peak | 25 | 0.4 | 3.6 | 0.2 |
 | Deep shortage: supply is 60% of the evening peak | 78 | 38 | 9.5 | 3.6 |
 
-- **What each part adds:** in a mild shortage the battery alone is nearly enough. In a deep shortage the battery is smaller than the gap, and fair sharing brings 38 minutes down to 3.6.
+- **What each part adds:** in a mild shortage the battery alone is nearly enough. In a deep shortage the battery is smaller than the gap, and home limits with fair sharing bring 38 minutes down to 3.6.
+- **What fair sharing adds:** most of the gain comes from limiting homes instead of cutting areas. A simple meter limit gives 4.1 minutes, FeederFlex gives 3.6. Sharing across the whole feeder mainly helps the poorer areas: 4.7 minutes becomes 3.1.
 - **The cost for homes:** in the deep shortage with the battery, a home's meter trips 0.8 times per evening on average.
 - **Cloudy days:** in June there is less solar to store. In the deep shortage the result is then 5.9 minutes, against 55 with cuts and battery.
-- **Transformers:** on hot evenings with enough power, overload time falls from 33 to 9 minutes per evening on this feeder, and from 352 to 119 on six test feeders added up.
+- **Transformers:** on hot evenings with enough power, overload time falls from 33 to 9 minutes per evening on this feeder (20 transformers added up), and from 352 to 119 on six test feeders added up.
 - **Noon warning:** on six test feeders it found 102 of 162 overloads, with 131 false alarms.
 - **Power lost in the wires:** 2.2 to 2.9% of the energy, on an assumed network. This is an estimate. We do not claim to reduce it, because losses go up when more homes have power.
 
@@ -66,6 +67,10 @@ Dark minutes per home, per evening. A deep shortage is a stress test; it is rare
 
 The battery costs about ₹0.59 to 0.82 crore. Divided over all homes it is about ₹19 to 34 per home per month, after what the stored solar earns. The DISCOM owns or leases the battery and recovers this in the tariff. The Delhi regulator has already allowed BSES Rajdhani to do this for its substation batteries. For comparison, a home inverter and battery costs a family about ₹270 to 540 a month (our estimate from IndiaMART prices, September 2026).
 
+The running cost of the software, SMS and local help is not estimated yet.
+
+**Sustainability:** the battery fills only from extra solar that homes do not need. The battery contract should include recycling at the end of its life. We have not measured CO2 savings for the feeder.
+
 ## 7. Main assumptions
 
 - 3,100 homes in four income groups, 20 transformers, 14 test evenings. All loads are simulated.
@@ -79,8 +84,9 @@ The battery costs about ₹0.59 to 0.82 crore. Divided over all homes it is abou
 - No test on real smart meter data yet.
 - We found no approval from MERC, the Maharashtra regulator, for limiting homes this way. The first step would be a pilot with families who agree.
 - The regulator must allow the battery cost in the tariff.
-- We have not confirmed that the meters come back by themselves after 2 minutes.
+- Some Indian meter rules already ask for meters that come back by themselves. In Assam's smart meter tender (APDCL), the meter tries 3 times, 5 minutes apart, then waits 30 minutes, and the DISCOM can change these times. We have not confirmed this for Maharashtra's meters. With 5 minutes instead of 2, our deep shortage result is 5.3 dark minutes, not 3.6.
 - We do not know yet if families will accept short meter trips.
 - The Marathi text needs a check by a native speaker.
+- Charging e-rickshaws later at night can also help. In our earlier test with one transformer (simulated, 150 homes, 7 evenings), 15 e-rickshaws and a battery swap rack used 206 kWh between 6 and 11 pm. Our control moved all of it to other hours, and every vehicle was ready by 6 am. We have not tested this on the full feeder.
 
 All sources are in `prototype/docs/EVIDENCE.md`, and all results with commands are in `prototype/docs/RESULTS.md`.
