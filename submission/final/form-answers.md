@@ -53,9 +53,11 @@ Software: built with free and open tools. The running cost of software, SMS and 
 ## Business model
 The DISCOM runs the software. The DISCOM owns the battery, or leases it from a battery company, and recovers the cost in the tariff. The Delhi regulator has already allowed this for BSES Rajdhani. The DISCOM gains fewer area cuts, a noon warning and fewer transformer overloads.
 
+We start with families who choose to join, on hot evenings. They get an SMS at noon, a limit for that evening, and something back on the bill (the amount is not decided). Not every home is needed: in our simulation of six feeders, 1 in 4 homes joining cuts transformer overload time by about half, from 352 to 172 minutes. This also helps the DISCOM meet Maharashtra's rule for flexible demand (1.5% of peak in year 1, 3.5% in year 5).
+
 ## Next steps
 1. Test the prediction on past smart meter data.
-2. Pilot on one feeder with families who agree.
+2. Pilot on one feeder with families who choose to join. 1 in 4 homes is enough to start.
 3. Add the battery and measure dark minutes before and after.
 
 ## Impact

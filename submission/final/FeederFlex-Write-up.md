@@ -71,6 +71,19 @@ The running cost of the software, SMS and local help is not estimated yet.
 
 **Sustainability:** the battery fills only from extra solar that homes do not need. The battery contract should include recycling at the end of its life. We have not measured CO2 savings for the feeder.
 
+### How to start: families choose to join
+
+We would not start by limiting every home. We would start with hot evenings, which are the common case, and with families who agree.
+
+1. A family signs up. Nobody is forced.
+2. On a hot evening it gets an SMS at noon and a limit for that evening.
+3. The DISCOM gives something back on the bill. The amount is not decided, and the regulator must allow it.
+4. A local group, for example a women's self-help group, can sign up families and answer questions.
+
+**Not every home is needed.** On six simulated feeders added up, transformer overload time on hot evenings falls from 352 to 172 minutes when 1 in 4 homes join. That is about half. With all homes it is 119.
+
+This also fits the rules. Maharashtra's regulator asks each DISCOM to build up flexible demand: 1.5% of its peak in the first year, rising to 3.5% in the fifth year (MERC, 2024). In a deep shortage our simulation still limits every home, and that needs its own approval. The bill reward and the local group are proposals. They are not part of the simulation.
+
 ## 7. Main assumptions
 
 - 3,100 homes in four income groups, 20 transformers, 14 test evenings. All loads are simulated.
