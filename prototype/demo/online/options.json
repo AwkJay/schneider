@@ -1,0 +1,76 @@
+{
+ "defaults": {
+  "budget_pct": "0",
+  "response": "0.8",
+  "reconnect_min": "2",
+  "cut_minutes": "60",
+  "lifeline_w": "300",
+  "coverage_pct": "100",
+  "solar_pct": "100",
+  "solar_month": "apr",
+  "shift_pct": "0",
+  "enrol_pct": "100",
+  "ratings": "typical",
+  "storage_kwh": "0"
+ },
+ "budgets": [
+  "0",
+  "80",
+  "60",
+  "45"
+ ],
+ "alternatives": {
+  "lifeline_w": [
+   "500"
+  ],
+  "coverage_pct": [
+   "75"
+  ],
+  "response": [
+   "0.5"
+  ],
+  "reconnect_min": [
+   "15"
+  ],
+  "solar_pct": [
+   "0",
+   "200"
+  ],
+  "solar_month": [
+   "jun"
+  ],
+  "shift_pct": [
+   "20"
+  ],
+  "ratings": [
+   "older"
+  ],
+  "enrol_pct": [
+   "50",
+   "25"
+  ],
+  "cut_minutes": [
+   "120"
+  ],
+  "storage_kwh": [
+   "500",
+   "1000",
+   "2000"
+  ]
+ },
+ "skip": {
+  "0": [
+   "cut_minutes",
+   "storage_kwh"
+  ],
+  "80": [
+   "enrol_pct"
+  ],
+  "60": [
+   "enrol_pct"
+  ],
+  "45": [
+   "enrol_pct"
+  ]
+ }
+}
