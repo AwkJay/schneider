@@ -561,3 +561,34 @@ The DISCOM would own or lease it and recover it in tariffs, as Delhi's regulator
 **Wire losses and voltage (modelled).** Each transformer and its low-voltage lines use a curve fitted to the 3-phase load flow in `scripts/lv_check.py` (assumed 100 kVA network, three 400 m overhead lines, uneven phases), scaled to each transformer's rating (`scripts/fit_lv.py`). Losses 15:00 to 01:00 are 2.2% to 2.9% of energy delivered. On typical transformers no home goes below 0.94 pu. On older, heavily loaded transformers with no control the lowest voltage is 0.938 pu (1.1 minutes an evening below 0.94); with FeederFlex 0.966. Losses rise when more homes are served (60% with 1 MWh: 131 kWh against 101 without), so do not claim loss savings: the gain is voltage on overloaded transformers. A substation battery cannot cut transformer or low-voltage losses.
 
 **Still not modelled.** Battery ageing, the battery failing on the evening it is needed, the battery's own space and protection, and any real loss or voltage measurement.
+
+## Update 6, 31 Dec 2026: only some homes join, a slower meter, and what fair sharing adds
+
+Run with `python scripts/results_optin.py` in `prototype/backend`. Same feeder model, all simulated. No headline number changes.
+
+**Hot evening, only homes that joined get limits.** Minutes over rating, 20 transformers added up. The homes that join are picked at random.
+
+| feeder (seed) | no limits | 1 in 4 homes joined | half joined | all homes |
+|---|---|---|---|---|
+| 7 (demo) | 33.2 | 12.9 | 12.9 | 8.6 |
+| 8 | 84.6 | 28.9 | 22.5 | 13.9 |
+| 9 | 103.9 | 54.6 | 50.4 | 36.4 |
+| 10 | 65.4 | 42.9 | 36.4 | 33.2 |
+| 11 | 40.7 | 27.9 | 25.7 | 21.4 |
+| 12 | 24.6 | 5.4 | 5.4 | 5.4 |
+| all six | 352.5 | 172.5 | 153.2 | 118.9 |
+
+With 1 in 4 homes, overload time falls by about half (51%). This is for hot evenings only: in a declared shortage the model limits every home. A reward for joining is not modelled.
+
+**Short evening, 60% supply, 500 kWh battery (seed 7).** Dark minutes per home. `per_dt` is a simple meter limit, split between transformers by forecast load.
+
+| meter reconnects after | policy | all homes | poorer area | mixed area | richer area | worst home |
+|---|---|---|---|---|---|---|
+| 2 minutes | cuts in turn | 37.9 | 38.0 | 38.0 | 37.9 | 39 |
+| 2 minutes | per_dt | 4.1 | 4.7 | 3.9 | 3.4 | 54 |
+| 2 minutes | FeederFlex | 3.6 | 3.1 | 3.7 | 4.2 | 47 |
+| 5 minutes | cuts in turn | 37.9 | 38.0 | 38.0 | 37.9 | 39 |
+| 5 minutes | per_dt | 6.1 | 7.4 | 5.8 | 4.8 | 95 |
+| 5 minutes | FeederFlex | 5.3 | 4.5 | 5.4 | 6.1 | 96 |
+
+Most of the gain comes from limiting homes instead of cutting areas. Sharing across the whole feeder adds a little on average and mainly helps the poorer areas. The worst home is darker than with cuts in turn, because it keeps going over its limit.
