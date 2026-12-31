@@ -7,8 +7,8 @@ import Operator from './Operator'
 import { useSim } from './useSim'
 
 const TABS = [
-  ['feeder', 'Whole feeder (DISCOM)'],
-  ['household', "Family's messages"],
+  ['feeder', 'The feeder'],
+  ['household', 'Family messages'],
   ['earlier', 'Earlier version'],
 ] as const
 
@@ -25,27 +25,24 @@ export default function App() {
   const [sub, setSub] = useState<(typeof EARLIER)[number][0]>('discom')
   const tab: string = top === 'earlier' ? sub : top
   const { meta, st, err } = sim
+  const live = tab === 'feeder' || tab === 'household'
   return (
     <>
       <header className="top">
         <span className="brand">FeederFlex</span>
-        <span className="tag">{tab === 'feeder' || tab === 'household' ? 'Simulated feeder: 20 transformers' : `${meta?.feeder_label ?? 'Simulated feeder: 150 homes'} on one transformer`}</span>
-        <span className="tag">Meters: {meta?.meter_source ?? '...'}</span>
-        <span className="tag">Solar: {tab === 'feeder' || tab === 'household' ? 'PVGIS hourly, Nashik 2020' : <>{st?.solar?.label ?? meta?.solar?.label ?? '...'}
-          {st?.solar?.label === 'public data' ? ' (PVGIS, Nashik 2020)' : ''}</>}</span>
-        <span className="sp" />
+        <nav className="tabs" aria-label="Screens">
+          {TABS.map(([k, l]) => <button key={k} className={top === k ? 'on' : ''} aria-current={top === k ? 'page' : undefined} onClick={() => { setTop(k); window.scrollTo(0, 0) }}>{l}</button>)}
+        </nav>
       </header>
-      <nav className="tabs">
-        {TABS.map(([k, l]) => <button key={k} className={top === k ? 'on' : ''} onClick={() => setTop(k)}>{l}</button>)}
-      </nav>
       {top === 'earlier' && (
         <nav className="tabs sub">
           {EARLIER.map(([k, l]) => <button key={k} className={sub === k ? 'on' : ''} onClick={() => setSub(k)}>{l}</button>)}
-          <span className="note" style={{ alignSelf: 'center', marginLeft: 8 }}>The first version: a co-op battery on one transformer. Kept for reference.</span>
+          <span className="note">The first version: a co-op battery on one transformer. Kept for reference.</span>
         </nav>
       )}
-      <main>
-        {err && <div className="bad">API error: {err}</div>}
+      <main className={live ? '' : 'old'}>
+        {!live && <p className="note">{meta?.feeder_label ?? 'Simulated feeder: 150 homes'} on one transformer. Meters: {meta?.meter_source ?? '...'}. Solar: {st?.solar?.label ?? meta?.solar?.label ?? '...'}{st?.solar?.label === 'public data' ? ' (PVGIS, Nashik 2020)' : ''}.</p>}
+        {!live && err && <p className="problem" role="alert">The server did not answer: {err}. Check that the app is running, then reload the page.</p>}
         {tab === 'feeder' && <Feeder />}
         {tab === 'discom' && <Discom sim={sim} />}
         {tab === 'operator' && <Operator sim={sim} />}
@@ -60,6 +57,7 @@ export default function App() {
           </div>
         )}
       </main>
+      <footer><div className="wrap">Homes, loads, meters, transformers and the battery are simulated. The solar curve is real weather data (PVGIS, Nashik 2020).</div></footer>
     </>
   )
 }

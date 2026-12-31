@@ -2,7 +2,7 @@
 // Loads the built app from the local server into jsdom, clicks through the tabs and chips,
 // and prints visible text and any errors. Not a visual test: layout and charts are not seen.
 import { JSDOM, VirtualConsole } from 'jsdom'
-const BASE = 'http://localhost:8000'
+const BASE = process.env.BASE ?? 'http://localhost:8000'
 const errors = []
 const vc = new VirtualConsole()
 vc.on('jsdomError', (e) => errors.push('jsdomError: ' + (e.message || e)))
@@ -19,7 +19,7 @@ const dom = new JSDOM(html, {
   },
 })
 const w = dom.window
-const src = html.match(/src="(\/assets\/[^"]+\.js)"/)[1]
+const src = html.match(/src="\.?(\/assets\/[^"]+\.js)"/)[1]
 const code = await (await fetch(BASE + src)).text()
 const sc = w.document.createElement('script'); sc.textContent = code; w.document.body.appendChild(sc)
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -28,22 +28,24 @@ async function waitFor(s, ms = 60000) { const t0 = Date.now(); while (Date.now()
 const click = (label) => { const b = [...w.document.querySelectorAll('button')].find((x) => x.textContent.trim() === label); if (!b) { errors.push('no button ' + label); return false } b.dispatchEvent(new w.MouseEvent('click', { bubbles: true })); return true }
 const checks = []
 const check = async (name, s, ms) => checks.push([name, await waitFor(s, ms)])
-await check('feeder tab loads (hot evening)', 'Hottest transformer winding', 90000)
-await check('day chart card', 'solar plant stops before the evening peak')
-await check('warning tiles', 'Noon warning on the hottest test evening')
-await check('warning quality next to tiles', 'How good is the noon warning')
-await check('heat and rupees card', 'Transformer heat and what it is worth')
+await check('feeder tab loads (deep shortage with battery)', 'How long is each home dark?', 90000)
+await check('windows: today, battery, FeederFlex', 'FeederFlex, with the battery', 90000)
+await check('medical homes', 'Homes with medical devices', 90000)
+click('Hot, enough power'); await check('hot evening', 'Hottest transformer winding', 90000)
+await check('day chart card', 'Solar stops before the evening peak')
+await check('warning tiles', 'transformers may overload tonight')
+await check('warning quality next to tiles', 'How good is the warning')
+await check('heat and rupees card', 'Transformer heat, and what fewer failures are worth')
 await check('notices English, hot evening', 'your transformer may overload tonight')
 click('मराठी'); await check('notices Marathi', 'संध्याकाळ योजना')
-click('Deep shortage: 60% (stress test)'); await check('shortage mode', 'Dark per home: rotating cuts, then FeederFlex', 90000)
-await check('medical homes KPI', 'Medical-device homes')
-await check('after 11 pm card', 'After 11 pm')
-click('June, cloudy'); await check('june option shows update note', 'Updating for the new settings', 5000) // can miss when the answer is already cached
+click('Deep shortage: 60%'); await check('shortage mode', 'Darkness avoided', 90000)
+await check('after 11 pm card', 'After 11 pm: limits lift step by step')
+click('June, cloudy'); await check('june option shows update note', 'Working out the new settings', 5000) // can miss when the answer is already cached
 await check('june loads', 'from 2020-06-01', 90000)
-click('1 MWh'); await check('battery card', 'Shared solar battery: 1000 kWh at the substation', 120000)
-await check('battery chart', 'the battery stores spare solar by day')
-await check('battery cost', 'Per home a month, after what moving solar')
-click("Family's messages"); await check('household notices', 'आज रात्री तुमच्या फीडरवर', 60000)
+click('1 MWh'); await check('battery card', 'What the 1000 kWh battery costs', 120000)
+await check('battery chart', 'Midday sun, used at 9 pm')
+await check('battery cost', 'Per home a month, after what the stored solar earns')
+click('Family messages'); await check('household notices', 'आज रात्री तुमच्या फीडरवर', 60000)
 click('Earlier version'); await check('one transformer tab', 'Peak import in evening', 60000)
 click('Co-op family phone'); await check('co-op phone', 'Co-op battery scenario', 60000)
 click('Compare policies'); await check('compare tab', 'Minutes dark per evening, by tier and policy', 60000)

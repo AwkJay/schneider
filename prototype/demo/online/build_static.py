@@ -8,9 +8,19 @@ from pathlib import Path
 
 ap = argparse.ArgumentParser(); ap.add_argument("proto"); ap.add_argument("out"); ap.add_argument("--base", default="http://127.0.0.1:8000", help="one address, or several with commas to work faster")
 ap.add_argument("--opts", default=str(Path(__file__).with_name("options.json"))); ap.add_argument("--with-each", default="storage_kwh", help="also combine every value of this setting with every other change")
+ap.add_argument("--screens-only", action="store_true", help="keep OUT_DIR/data and demo.js, replace only the built screens (use when the model has not changed)")
 a = ap.parse_args()
 O = json.load(open(a.opts)); DEF, BUD, ALT, SKIP = O["defaults"], O["budgets"], O["alternatives"], O.get("skip", {})
-out = Path(a.out); shutil.rmtree(out, ignore_errors=True); shutil.copytree(Path(a.proto) / "frontend/dist", out); (out / "data").mkdir()
+out = Path(a.out)
+
+def wire():
+    h = (out / "index.html").read_text(); h = re.sub(r'(src|href)="/', r'\1="./', h)
+    (out / "index.html").write_text(h.replace("<head>", '<head>\n    <script src="./demo.js"></script>', 1))
+
+if a.screens_only:
+    shutil.rmtree(out / "assets"); shutil.copytree(Path(a.proto) / "frontend/dist", out, dirs_exist_ok=True); wire()
+    raise SystemExit("screens replaced, saved answers kept")
+shutil.rmtree(out, ignore_errors=True); shutil.copytree(Path(a.proto) / "frontend/dist", out); (out / "data").mkdir()
 
 BASES = a.base.split(",")
 def get(path, i=0):
@@ -43,7 +53,6 @@ for k, p in const.items(): (out / "data" / (k.replace("/", "_") + ".json")).writ
 shim = Path(__file__).with_name("shim.js").read_text()
 for a_, b_ in (("__DEFAULTS__", DEF), ("__KEYS__", files), ("__CONST__", {k: k.replace("/", "_") + ".json" for k in const})): shim = shim.replace(a_, json.dumps(b_))
 (out / "demo.js").write_text(shim)
-h = (out / "index.html").read_text(); h = re.sub(r'(src|href)="/', r'\1="./', h)
-h = h.replace("<head>", '<head>\n    <script src="./demo.js"></script>', 1); (out / "index.html").write_text(h)
+wire()
 (out / ".nojekyll").write_text("")
 print(f"done in {time.time()-t0:.0f} s, {sum(f.stat().st_size for f in out.rglob('*') if f.is_file())/1e6:.1f} MB")

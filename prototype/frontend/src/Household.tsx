@@ -22,14 +22,15 @@ export default function Household({ step, fault, coop = false }: { step: number;
     pct: typeof np?.pct === 'number' ? num(lang, np.pct, 1) : np?.pct != null ? String(np.pct) : '',
   })
   if (!coop) return (
-    <div className="grid" style={{ justifyItems: 'center' }}>
-      <div style={{ maxWidth: 560, width: '100%' }}>
-        <div className="note" style={{ marginBottom: 6 }}>
-          The messages a home gets from FeederFlex on a hot evening and on a short evening.
+    <>
+      <section className="sky">
+        <div className="wrap">
+          <h1>What a family reads on its phone</h1>
+          <p className="lead">No app to install. FeederFlex sends a few SMS on a hot or short evening, in English or Marathi.</p>
         </div>
-        <FeederNotices initial="mr" />
-      </div>
-    </div>
+      </section>
+      <div className="wrap page"><FeederNotices initial="mr" /></div>
+    </>
   )
   return (
     <div className="grid" style={{ justifyItems: 'center' }}>

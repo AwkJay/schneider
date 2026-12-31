@@ -18,21 +18,21 @@ export default function FeederNotices({ watts = 300, initial = 'en', mode, recon
     ['', 'fdMedicalLabel', L('fdMedical')],
   ]
   return (
-    <div className="card">
-      <div className="row" style={{ justifyContent: 'space-between' }}>
+    <section className="sms" lang={lang === 'mr' ? 'mr' : 'en'}>
+      <div className="smshead">
         <h2>{L('fdTitle')}</h2>
-        <span className="row" role="group" aria-label="Language">
-          <button className={`btn chip ${lang === 'en' ? 'on' : ''}`} aria-pressed={lang === 'en'} onClick={() => setLang('en')}>English</button>
-          <button className={`btn chip ${lang === 'mr' ? 'on' : ''}`} aria-pressed={lang === 'mr'} onClick={() => setLang('mr')}>मराठी</button>
+        <span className="seg" role="group" aria-label="Language">
+          <button className={lang === 'en' ? 'on' : ''} aria-pressed={lang === 'en'} onClick={() => setLang('en')}>English</button>
+          <button className={lang === 'mr' ? 'on' : ''} aria-pressed={lang === 'mr'} onClick={() => setLang('mr')} lang="mr">मराठी</button>
         </span>
       </div>
-      <div className="notices" lang={lang === 'mr' ? 'mr' : 'en'}>
+      <ol>
         {items.map(([tm, k, v]) => (
-          <div key={k} className="nt"><small>{tm ? `${tm} · ` : ''}{L(k)}</small>{v}</div>
+          <li key={k}><time>{tm}</time><div><b>{L(k)}</b><p>{v}</p></div></li>
         ))}
-        <div className="nt"><small>{L('fdHelp')}</small></div>
-      </div>
-      <div className="note" style={{ marginTop: 6 }}>{L('fdDraft')}</div>
-    </div>
+      </ol>
+      <p className="note">{L('fdHelp')}</p>
+      <p className="note">{L('fdDraft')}</p>
+    </section>
   )
 }
