@@ -7,7 +7,7 @@ Team: Awnikant Ajay and Harsh Raj, IIIT Kalyani.
 
 | What | Where |
 |---|---|
-| Demo | [demo link] |
+| Demo | https://awkjay.github.io/schneider/ |
 | Video (3 to 5 minutes) | [video link] |
 | Presentation | [submission/final/FeederFlex-Presentation.pdf](submission/final/FeederFlex-Presentation.pdf) |
 | Solution write-up | [submission/final/FeederFlex-Write-up.md](submission/final/FeederFlex-Write-up.md) |
@@ -15,6 +15,8 @@ Team: Awnikant Ajay and Harsh Raj, IIIT Kalyani.
 | Prototype code | [prototype/](prototype/) |
 | All results and how to repeat them | [prototype/docs/RESULTS.md](prototype/docs/RESULTS.md) |
 | Sources | [prototype/docs/EVIDENCE.md](prototype/docs/EVIDENCE.md) |
+
+![The FeederFlex app on a deep shortage evening: 78 dark minutes today, 38 with a battery, 3.6 with FeederFlex and the battery (simulated)](submission/final/app-screen.png)
 
 ## How it works
 

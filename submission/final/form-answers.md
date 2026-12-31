@@ -65,7 +65,7 @@ More evening light for every home, first of all poor homes. We do not claim inco
 No real meter data yet, no regulator approval found for home limits, and the regulator must allow the battery cost in the tariff.
 
 ## Links
-- Demo: [demo link]
+- Demo: https://awkjay.github.io/schneider/
 - Video: [video link]
-- Code: [repository link]
+- Code: https://github.com/AwkJay/schneider
 - Presentation: upload `submission/final/FeederFlex-Presentation.pdf`
